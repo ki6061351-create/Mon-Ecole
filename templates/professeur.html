@@ -1,0 +1,4 @@
+<!DOCTYPE html><html><body style="font-family:Arial"><h1>Professeur</h1><a href="/">Accueil</a>
+<h2>Mes eleves</h2>
+{% for e in eleves %}<p>{{ e.prenom }} {{ e.nom }} - {{ e.classe }} - Mettre note : <input style="width:60px" placeholder="/20"></p>{% endfor %}
+</body></html>

@@ -1,0 +1,7 @@
+<!DOCTYPE html><html><body style="font-family:Arial"><h1>Directeur - Mon Ecole</h1>
+<a href="/inscrire">➕ Inscrire un eleve</a> | <a href="/">Accueil</a>
+<h2>Eleves par classe ({{ eleves|length }} eleves)</h2>
+{% for e in eleves %}
+<p>👨‍🎓 {{ e.prenom }} {{ e.nom }} - {{ e.classe }} - {% if e.frais_paye >= e.frais_total %}🟢 A JOUR{% else %}🔴 PAS A JOUR - Reste {{ e.frais_total - e.frais_paye }} GNF{% endif %}</p>
+{% endfor %}
+</body></html>

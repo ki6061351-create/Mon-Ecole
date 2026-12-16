@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><body style="font-family:Arial"><h1>Comptable</h1><a href="/">Accueil</a>
+<h2>Total recu : {{ total_recu }} GNF</h2><h2>Total reste : {{ total_reste }} GNF</h2>
+<h3>Liste PAS A JOUR :</h3>
+{% for e in eleves %}{% if e.frais_paye < e.frais_total %}<p>🔴 {{ e.prenom }} {{ e.nom }} - {{ e.classe }} - Doit {{ e.frais_total - e.frais_paye }} GNF</p>{% endif %}{% endfor %}
+<button onclick="window.print()">🖨️ Imprimer la liste</button>
+</body></html>

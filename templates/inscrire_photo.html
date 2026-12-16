@@ -1,0 +1,10 @@
+<!DOCTYPE html><html><body style="font-family:Arial;text-align:center">
+<h1>📸 Inscrire par photo</h1>
+<p>Prends une photo de ta feuille de liste</p>
+<form method="POST" enctype="multipart/form-data">
+<input type="file" name="photo" accept="image/*"><br><br>
+<button style="background:#F97316;color:white;padding:12px;font-weight:bold">📸 Lire la photo</button>
+</form>
+{% if message %}<p>{{ message }}</p>{% endif %}
+<br><a href="/">Retour</a>
+</body></html>
