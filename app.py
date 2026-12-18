@@ -122,26 +122,55 @@ def dash(eid):
     c.close()
     if not e:
         return redirect("/")
-    h = "<div class=b><h1>" + e["nom"] + "</h1>"
-    h += "<p>Bienvenue " + e["directeur"] + "</p>"
-    btns = []
-    btns.append(("eleve", "Inscrire un eleve"))
-    btns.append(("beaucoup", "Inscrire beaucoup"))
-    btns.append(("photo", "Inscrire par photo"))
-    btns.append(("prof", "Inscrire un Professeur"))
-    btns.append(("eleves", "Voir les eleves"))
-    btns.append(("profs", "Voir les Professeurs"))
-    btns.append(("paie", "Gerer les paiements"))
-    btns.append(("resultats", "Voir les resultats"))
-    btns.append(("payer", "Payer Abonnement-300000 GNF"))
-    btns.append(("fondateur", "Je suis Fondateur PDG"))
-    btns.append(("directeur", "Je suis Directeur"))
-    for u, t in btns:
-        h += "<a class=btn href=/" + u + "/"
-        h += str(eid) + ">"
-        h += t + "</a>"
-    h += "<a class=btn href=/>Deconnexion</a></div>"
-    return render_template_string(S + h)
+    # Compteurs
+    try:
+        c2 = db()
+        nb_e = c2.execute("SELECT COUNT(*) FROM eleves WHERE ecole_id=?", (eid,)).fetchone()[0]
+        nb_p = c2.execute("SELECT COUNT(*) FROM professeurs WHERE ecole_id=?", (eid,)).fetchone()[0]
+        total = c2.execute("SELECT SUM(montant) FROM paiements WHERE ecole_id=?", (eid,)).fetchone()[0] or 0
+        c2.close()
+    except:
+        nb_e = 0
+        nb_p = 0
+        total = 0
+
+    return f"""
+    <div style='text-align:center; padding:15px; font-family:Arial; max-width:500px; margin:auto'>
+        <h1 style='color:#1a237e'>🎓 KABA EDU</h1>
+        <h2>{e["nom"]}</h2>
+        <p>Bienvenue {e["directeur"]}</p>
+        <div style='display:flex; gap:10px; justify-content:center'>
+            <div style='background:#e3f2fd; padding:15px; border-radius:15px; flex:1'><h2>{nb_e}</h2><p>Eleves</p></div>
+            <div style='background:#fff3e0; padding:15px; border-radius:15px; flex:1'><h2>{nb_p}</h2><p>Profs</p></div>
+            <div style='background:#e8f5e9; padding:15px; border-radius:15px; flex:1'><h2>{total} GNF</h2><p>Recettes</p></div>
+        </div>
+        <br>
+        <div style='background:#fff3e0; border-radius:15px; padding:15px; margin:10px 0; text-align:left'>
+            <h3>💼 FONDATEUR DE L'ECOLE</h3>
+            <p>Vue d'ensemble et finances</p>
+            <a href='/dash/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Tableau de Bord</button></a>
+            <a href='/paiements/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Argent de mon ecole</button></a>
+            <a href='/statistiques'><button style='padding:12px; margin:3px; border-radius:10px'>Statistiques</button></a>
+        </div>
+        <div style='background:#e8f5e9; border-radius:15px; padding:15px; margin:10px 0; text-align:left'>
+            <h3>🧮 COMPTABLE - Finance</h3>
+            <p>Paiements et suivi financier</p>
+            <a href='/paiements/{eid}'><button style='padding:12px; margin:3px; border-radius:10px; background:#2e7d32; color:white'>Gerer Paiements</button></a>
+            <a href='/recus'><button style='padding:12px; margin:3px; border-radius:10px'>Recus</button></a>
+            <a href='/retards'><button style='padding:12px; margin:3px; border-radius:10px'>Retards</button></a>
+        </div>
+        <div style='background:#e3f2fd; border-radius:15px; padding:15px; margin:10px 0; text-align:left'>
+            <h3>👨‍🏫 DIRECTEUR - Pedagogie</h3>
+            <p>Gestion pedagogique - Pas d'acces argent</p>
+            <a href='/liste/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Voir Eleves</button></a>
+            <a href='/profs/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Voir Profs</button></a>
+            <a href='/resultats/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Resultats</button></a>
+            <a href='/emploi'><button style='padding:12px; margin:3px; border-radius:10px'>Emploi du temps</button></a>
+            <p style='color:grey'>🔒 Argent cache pour Directeur - Acces reserve au Fondateur et au Comptable.</p>
+        </div>
+        <a href='/logout'><button style='padding:15px; width:90%; background:red; color:white; border-radius:10px'>Deconnexion</button></a>
+    </div>
+    """
 
 
 @app.route("/eleve/<int:eid>", methods=["GET", "POST"])
