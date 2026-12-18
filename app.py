@@ -165,7 +165,7 @@ def dash(eid):
             <a href='/liste/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Voir Eleves</button></a>
             <a href='/profs/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Voir Profs</button></a>
             <a href='/resultats/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Resultats</button></a>
-            <a href='/emploi/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Emploi du temps</button></a>
+            <a href='/emploi'><button style='padding:12px; margin:3px; border-radius:10px'>Emploi du temps</button></a>
             <p style='color:grey'>🔒 Argent cache pour Directeur - Acces reserve au Fondateur et au Comptable.</p>
         </div>
         <a href='/logout'><button style='padding:15px; width:90%; background:red; color:white; border-radius:10px'>Deconnexion</button></a>
