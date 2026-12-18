@@ -150,14 +150,14 @@ def dash(eid):
             <p>Vue d'ensemble et finances</p>
             <a href='/dash/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Tableau de Bord</button></a>
             <a href='/paiements/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Argent de mon ecole</button></a>
-            <a href='/statistiques'><button style='padding:12px; margin:3px; border-radius:10px'>Statistiques</button></a>
+            <a href='/statistiques/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Statistiques</button></a>
         </div>
         <div style='background:#e8f5e9; border-radius:15px; padding:15px; margin:10px 0; text-align:left'>
             <h3>🧮 COMPTABLE - Finance</h3>
             <p>Paiements et suivi financier</p>
             <a href='/paiements/{eid}'><button style='padding:12px; margin:3px; border-radius:10px; background:#2e7d32; color:white'>Gerer Paiements</button></a>
-            <a href='/recus'><button style='padding:12px; margin:3px; border-radius:10px'>Recus</button></a>
-            <a href='/retards'><button style='padding:12px; margin:3px; border-radius:10px'>Retards</button></a>
+            <a href='/recus/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Recus</button></a>
+            <a href='/retards/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Retards</button></a>
         </div>
         <div style='background:#e3f2fd; border-radius:15px; padding:15px; margin:10px 0; text-align:left'>
             <h3>👨‍🏫 DIRECTEUR - Pedagogie</h3>
@@ -165,7 +165,7 @@ def dash(eid):
             <a href='/liste/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Voir Eleves</button></a>
             <a href='/profs/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Voir Profs</button></a>
             <a href='/resultats/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Resultats</button></a>
-            <a href='/emploi'><button style='padding:12px; margin:3px; border-radius:10px'>Emploi du temps</button></a>
+            <a href='/emploi/{eid}'><button style='padding:12px; margin:3px; border-radius:10px'>Emploi du temps</button></a>
             <p style='color:grey'>🔒 Argent cache pour Directeur - Acces reserve au Fondateur et au Comptable.</p>
         </div>
         <a href='/logout'><button style='padding:15px; width:90%; background:red; color:white; border-radius:10px'>Deconnexion</button></a>
@@ -572,7 +572,26 @@ def retards():
 @app.route("/emploi")
 def emploi():
     return "<h2 style='text-align:center'>Emploi du Temps</h2><div style='text-align:center'><p>Lundi - Vendredi: 8h - 16h</p><p>Samedi: 9h - 12h</p><br><a href='/'>Retour</a></div>"
+# --- CORRECTION : TOUS LES BOUTONS ACCEPTENT L'ID ECOLE ---
+@app.route("/statistiques/<int:eid>")
+@app.route("/statistiques")
+def statistiques2(eid=None):
+    return "<h2 style='text-align:center'>Statistiques Ecole</h2><div style='text-align:center'><p>Eleves, Profs, Argent</p><br><a href='/'>Retour Accueil</a></div>"
 
+@app.route("/recus/<int:eid>")
+@app.route("/recus")
+def recus2(eid=None):
+    return "<h2 style='text-align:center'>Recus</h2><div style='text-align:center'><p>Liste des recus de l'ecole</p><br><a href='/'>Retour</a></div>"
+
+@app.route("/retards/<int:eid>")
+@app.route("/retards")
+def retards2(eid=None):
+    return "<h2 style='text-align:center'>Retards de Paiement</h2><div style='text-align:center'><p>Liste des eleves en retard</p><br><a href='/'>Retour</a></div>"
+
+@app.route("/emploi/<int:eid>")
+@app.route("/emploi")
+def emploi2(eid=None):
+    return "<h2 style='text-align:center'>Emploi du Temps</h2><div style='text-align:center'><p>Lundi - Vendredi: 8h - 16h</p><p>Samedi: 9h - 12h</p><br><a href='/'>Retour</a></div>"
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
