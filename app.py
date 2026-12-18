@@ -67,43 +67,33 @@ def num(v):
 
 @app.route("/")
 def home():
-    h = "<div class=b><h1>Mon-Ecole</h1>"
-    h += "<p>Inscription GRATUITE</p>"
-    h += "<a class=btn href=/inscrire_ecole>"
-    h += "INSCRIRE KABA EDUC </a>"
-    h += "<a href=/liste>Se connecter</a></div>"
-    return render_template_string(S + h)
-
-
-@app.route("/inscrire_ecole", methods=["GET", "POST"])
-def ie():
-    if request.method == "POST":
-        c = db()
-        try:
-            c.execute("ALTER TABLE ecoles ADD COLUMN mdp TEXT")
-        except:
-            pass
-        q = "INSERT INTO ecoles(nom,directeur,tel,ville,mdp) VALUES(?,?,?,?,?)"
-        a = request.form.get("nom") or ""
-        b = request.form.get("directeur") or ""
-        d = request.form.get("tel") or ""
-        f = request.form.get("ville") or ""
-        m = request.form.get("mdp") or "1234"
-        cur = c.execute(q, (a, b, d, f, m))
-        eid = cur.lastrowid
-        c.commit()
-        c.close()
-        return redirect("/connexion/" + str(eid))
-    h = "<div class=b><h2>Inscrire Mon Ecole</h2>"
-    h += "<form method=POST>"
-    h += "<input name=nom placeholder='Nom' required>"
-    h += "<input name=directeur placeholder='Directeur' required>"
-    h += "<input name=tel placeholder='WhatsApp' required>"
-    h += "<input name=ville placeholder='Ville' required>"
-    h += "<input type=password name=mdp placeholder='Choisis un MOT DE PASSE' required>"
-    h += "<button>VALIDER</button></form>"
-    h += "<a href=/>Retour</a></div>"
-    return render_template_string(S + h)
+    return """
+    <div style='text-align:center; padding:20px; font-family:Arial; max-width:500px; margin:auto'>
+        <h1 style='color:#1a237e; font-size:36px'>🎓 KABA EDU</h1>
+        <p style='color:grey'>L'ecole connectee</p>
+        <h2 style='font-size:28px'>Bienvenue sur <span style='color:#1976d2'>KABA EDU</span></h2>
+        <h3>La gestion de votre ecole simplifiee</h3>
+        <p>Gerez vos eleves, vos enseignants et vos finances en toute simplicite, depuis votre mobile.</p>
+        <br>
+        <a href='/inscrire-ecole'><button style='padding:15px 25px; background:#2e7d32; color:white; border:none; border-radius:10px; font-size:16px; margin:5px'>Commencer Gratuitement</button></a>
+        <a href='/login'><button style='padding:15px 25px; background:#1976d2; color:white; border:none; border-radius:10px; font-size:16px; margin:5px'>Se Connecter</button></a>
+        <br><br>
+        <div style='display:flex; gap:10px; justify-content:center'>
+            <div style='background:#e3f2fd; padding:15px; border-radius:15px; flex:1'><h3>🧑‍🎓 Eleves</h3><p>Inscriptions, classes, resultats</p></div>
+            <div style='background:#e8f5e9; padding:15px; border-radius:15px; flex:1'><h3>👨‍🏫 Profs</h3><p>Enseignants, cours, emploi du temps</p></div>
+            <div style='background:#fff8e1; padding:15px; border-radius:15px; flex:1'><h3>💰 Paiements</h3><p>Frais de scolarite en temps reel</p></div>
+        </div>
+        <br>
+        <h3>Nos Tarifs - Simple pour votre ecole</h3>
+        <div style='display:flex; gap:10px; justify-content:center'>
+            <div style='border:1px solid #ccc; padding:15px; border-radius:15px; flex:1'><p>Mensuel</p><h2>300.000 GNF / mois</h2><p>Acces illimite<br>Gestion eleves & profs<br>Gestion paiements</p></div>
+            <div style='border:2px solid #1976d2; background:#e3f2fd; padding:15px; border-radius:15px; flex:1'><p>Annuel - Populaire</p><h2>2.500.000 GNF / an</h2><p>Tout le plan Mensuel<br>2 mois offerts<br>Support prioritaire</p></div>
+        </div>
+        <br>
+        <a href='/inscrire-ecole'><button style='padding:15px; width:90%; background:#2e7d32; color:white; border:none; border-radius:10px; font-size:16px'>Commencer Gratuitement</button></a>
+        <p style='color:grey; font-size:12px'>Essai gratuit - Sans carte bancaire<br>© 2026 KABA EDU - Tous droits reserves</p>
+    </div>
+    """
 
 
 @app.route("/liste")
