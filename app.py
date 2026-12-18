@@ -320,35 +320,26 @@ def resultats(eid):
     return render_template_string(S + h)
 
 
-@app.route("/payer/<int:eid>", methods=["GET", "POST"])
-def payer(eid):
-    msg = ""
-    if request.method == "POST":
-        c = db()
-        c.execute(
-            "CREATE TABLE IF NOT EXISTS demandes(id INTEGER PRIMARY KEY, ecole INTEGER, nom TEXT, tel TEXT, trans TEXT, montant INTEGER)"
-        )
-        nom = request.form.get("nom") or ""
-        tel = request.form.get("tel") or ""
-        trans = request.form.get("trans") or ""
-        c.execute(
-            "INSERT INTO demandes(ecole,nom,tel,trans,montant) VALUES(?,?,?,?,?)",
-            (eid, nom, tel, trans, 100000),
-        )
-        c.commit()
-        c.close()
-        msg = "<p>Demande envoyee ! Attends la validation du Fondateur.</p>"
-    h = "<div class=b><h2>Payer 100000 GNF</h2>" + msg
-    h += "<p>1. Envoie 100000 GNF par Orange Money sur le 623962790</p>"
-    h += "<p>Nom : KAIRABA KABA - Mon-Ecole</p>"
-    h += "<p>2. Mets le numero de transaction ici</p>"
-    h += "<form method=POST>"
-    h += "<input name=nom placeholder='Ton nom' required>"
-    h += "<input name=tel placeholder='Ton numero Orange Money' required>"
-    h += "<input name=trans placeholder='Numero de transaction' required>"
-    h += "<button>J AI PAYE, VALIDER</button></form>"
-    h += "<a href=/dash/" + str(eid) + ">Retour</a></div>"
-    return render_template_string(S + h)
+@app.route("/abonnement")
+def abonnement():
+    return """
+    <h2 style='text-align:center'>Abonnement KABA EDU</h2>
+    <div style='text-align:center; padding:20px'>
+        <div style='border:2px solid blue; padding:20px; margin:10px; border-radius:15px'>
+            <h3>PAR MOIS</h3>
+            <h2>300.000 GNF / mois</h2>
+            <button style='padding:15px; background:blue; color:white; border-radius:10px'>Payer 300.000 GNF</button>
+        </div>
+        <div style='border:2px solid orange; padding:20px; margin:10px; border-radius:15px; background:#fff8e1'>
+            <h3>ANNEE SCOLAIRE - 9 MOIS</h3>
+            <h2>2.500.000 GNF / an</h2>
+            <p>Au lieu de 2.700.000 GNF - Vous economisez 200.000 GNF</p>
+            <button style='padding:15px; background:orange; color:white; border-radius:10px'>Payer 2.500.000 GNF</button>
+        </div>
+        <p>Il vous reste 6 mois avant la fin de l'annee scolaire.</p>
+        <a href='/'>Retour</a>
+    </div>
+    """
 
 
 @app.route("/fondateur/<int:eid>")
