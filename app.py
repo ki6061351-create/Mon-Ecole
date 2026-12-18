@@ -511,6 +511,48 @@ def bulletins_classe(eid, classe):
     c.close()
     h += f"<br><a href=/dash/{eid}>Retour</a></div>"
     return render_template_string(S + h)
+@app.route("/statistiques")
+def statistiques():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT COUNT(*) FROM eleves")
+    nb_e = cur.fetchone()[0]
+    cur.execute("SELECT COUNT(*) FROM professeurs")
+    nb_p = cur.fetchone()[0]
+    cur.execute("SELECT SUM(montant) FROM paiements")
+    total = cur.fetchone()[0] or 0
+    conn.close()
+    return f"<h2 style='text-align:center'>Statistiques Ecole</h2><div style='text-align:center'><p>Eleves: {nb_e}</p><p>Profs: {nb_p}</p><p>Total Argent: {total} GNF</p><br><a href='/'>Retour</a></div>"
+
+@app.route("/recus")
+def recus():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM paiements ORDER BY id DESC LIMIT 50")
+    rows = cur.fetchall()
+    conn.close()
+    html = "<h2 style='text-align:center'>Recus</h2>"
+    for r in rows:
+        html += f"<div style='border:1px solid #ccc; padding:10px; margin:10px; border-radius:10px'>Recu - {r}</div>"
+    html += "<div style='text-align:center'><a href='/'>Retour</a></div>"
+    return html
+
+@app.route("/retards")
+def retards():
+    conn = get_db()
+    cur = conn.cursor()
+    cur.execute("SELECT * FROM eleves")
+    eleves = cur.fetchall()
+    conn.close()
+    html = "<h2 style='text-align:center'>Retards de Paiement</h2>"
+    for e in eleves:
+        html += f"<div style='border:1px solid orange; padding:10px; margin:10px; border-radius:10px'>{e}</div>"
+    html += "<div style='text-align:center'><a href='/'>Retour</a></div>"
+    return html
+
+@app.route("/emploi")
+def emploi():
+    return "<h2 style='text-align:center'>Emploi du Temps</h2><div style='text-align:center'><p>Lundi - Vendredi: 8h - 16h</p><p>Samedi: 9h - 12h</p><br><a href='/'>Retour</a></div>"
 
 
 if __name__ == "__main__":
