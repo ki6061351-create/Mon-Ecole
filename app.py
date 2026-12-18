@@ -76,7 +76,7 @@ def home():
         <p>Gerez vos eleves, vos enseignants et vos finances en toute simplicite, depuis votre mobile.</p>
         <br>
         <a href='/inscrire-ecole'><button style='padding:15px 25px; background:#2e7d32; color:white; border:none; border-radius:10px; font-size:16px; margin:5px'>Commencer Gratuitement</button></a>
-        <a href='/login'><button style='padding:15px 25px; background:#1976d2; color:white; border:none; border-radius:10px; font-size:16px; margin:5px'>Se Connecter</button></a>
+        <a href='/connexion/1'><button style='padding:15px 25px; background:#1976d2; color:white; border:none; border-radius:10px; font-size:16px; margin:5px'>Se Connecter</button></a>
         <br><br>
         <div style='display:flex; gap:10px; justify-content:center'>
             <div style='background:#e3f2fd; padding:15px; border-radius:15px; flex:1'><h3>🧑‍🎓 Eleves</h3><p>Inscriptions, classes, resultats</p></div>
