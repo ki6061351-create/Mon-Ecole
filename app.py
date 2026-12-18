@@ -70,7 +70,7 @@ def home():
     h = "<div class=b><h1>Mon-Ecole</h1>"
     h += "<p>Inscription GRATUITE</p>"
     h += "<a class=btn href=/inscrire_ecole>"
-    h += "INSCRIRE MON ECOLE</a>"
+    h += "INSCRIRE KABA EDUC </a>"
     h += "<a href=/liste>Se connecter</a></div>"
     return render_template_string(S + h)
 
@@ -143,7 +143,7 @@ def dash(eid):
     btns.append(("profs", "Voir les Professeurs"))
     btns.append(("paie", "Gerer les paiements"))
     btns.append(("resultats", "Voir les resultats"))
-    btns.append(("payer", "Payer 100000 GNF"))
+    btns.append(("payer", "Payer Abonnement-300000 GNF"))
     btns.append(("fondateur", "Je suis Fondateur PDG"))
     btns.append(("directeur", "Je suis Directeur"))
     for u, t in btns:
