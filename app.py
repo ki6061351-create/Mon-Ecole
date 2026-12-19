@@ -15,7 +15,6 @@ def init():
     c.execute("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, ecole INTEGER, nom TEXT, prenom TEXT, tel TEXT, role TEXT, identifiant TEXT, mdp TEXT, prof_classe TEXT DEFAULT '', prof_matiere TEXT DEFAULT '', prof_cycle TEXT DEFAULT '')")
     c.execute("CREATE TABLE IF NOT EXISTS paiements(id INTEGER PRIMARY KEY, ecole INTEGER, eleve INTEGER, montant INTEGER, date TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS demandes_paiement(id INTEGER PRIMARY KEY, ecole INTEGER, nom_ecole TEXT, montant INTEGER, code TEXT, tel_envoyeur TEXT, statut TEXT, date TEXT)")
-    # REPARATION pour ancienne base - ajoute les colonnes qui manquent
     for sql in ["ALTER TABLE ecoles ADD COLUMN type_ecole TEXT DEFAULT 'Mixte'", "ALTER TABLE ecoles ADD COLUMN email TEXT DEFAULT ''", "ALTER TABLE notes ADD COLUMN type_note TEXT DEFAULT 'cours'", "ALTER TABLE users ADD COLUMN prof_classe TEXT DEFAULT ''", "ALTER TABLE users ADD COLUMN prof_matiere TEXT DEFAULT ''", "ALTER TABLE users ADD COLUMN prof_cycle TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN prenom TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN cycle TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN tel TEXT DEFAULT ''"]:
         try: c.execute(sql)
         except: pass
@@ -42,6 +41,7 @@ def classes_pour_ecole(e):
     if t == "College-Lycee": return COLLEGE_LYCEE
     return CLASSES
 def est_primaire(classe): return classe in PRIMAIRE
+def sur_quoi(classe): return "10" if est_primaire(classe) else "20"
 def moyenne_eleve(c, eleve_id, classe):
     notes = c.execute("SELECT * FROM notes WHERE eleve=?", (eleve_id,)).fetchall()
     if not notes: return 0
@@ -266,11 +266,12 @@ def prof_note(eid, uid, eleve_id):
         return redirect(f"/prof-classe/{eid}/{uid}?classe={el['classe']}")
     c.close()
     is_prim = est_primaire(el["classe"])
+    sur = sur_quoi(el["classe"])
     if is_prim:
         form_matiere = "<label><b>Matiere :</b></label><select name=matiere><option>Francais</option><option>Maths</option><option>Anglais</option><option>Histoire-Geo</option><option>Physique</option><option>Chimie</option><option>Biologie</option></select><input type=hidden name=type_note value='cours'>"
     else:
         form_matiere = f"<p>Matiere : <b>{safe(u,'prof_matiere','')}</b></p><label><b>Type de note :</b></label><select name=type_note><option value='cours'>Note de Cours</option><option value='composition'>Composition</option></select>"
-    return render_template_string(S + f"<div class=b><h2>Mettre Note - {el['nom']} {el['prenom']}</h2><p>Classe : {el['classe']}</p><form method=POST>{form_matiere}<input name=note placeholder='Note sur 20' required><button>ENREGISTRER NOTE</button></form><a href=/prof-classe/{eid}/{uid}?classe={el['classe']}>Retour</a></div>")
+    return render_template_string(S + f"<div class=b><h2>Mettre Note - {el['nom']} {el['prenom']}</h2><p>Classe : {el['classe']} - Note sur {sur}</p><form method=POST>{form_matiere}<input name=note placeholder='Note sur {sur}' required><button>ENREGISTRER NOTE</button></form><a href=/prof-classe/{eid}/{uid}?classe={el['classe']}>Retour</a></div>")
 @app.route("/dash/<int:eid>")
 def dash(eid):
     role = request.args.get("role", "pdg")
@@ -329,11 +330,12 @@ def classement(eid):
         sel = "selected" if cl == classe else ""; h += f"<option {sel}>{cl}</option>"
     h += f"</select><input type=hidden name=role value={role}></form>"
     if classe:
+        sur = sur_quoi(classe)
         h += f"<h3 class=classe>📚 {classe}</h3>"
         if not resultats: h += "<p>Pas encore de notes pour cette classe.</p>"
         for i, (el, moy) in enumerate(resultats, start=1):
             medaille = "🥇" if i==1 else "🥈" if i==2 else "🥉" if i==3 else f"{i}eme"
-            h += f"<p><b>{medaille} - {el['nom']} {el['prenom']}</b> - {moy} / 20</p>"
+            h += f"<p><b>{medaille} - {el['nom']} {el['prenom']}</b> - {moy} / {sur}</p>"
         h += "<button onclick='window.print()' style='background:#2e7d32'>⬇️ TELECHARGER LE RESULTAT</button><p style='color:grey; font-size:14px'>Quand tu cliques, choisis 'Enregistrer en PDF' - ca se telecharge dans ton telephone.</p>"
     h += f"<a href=/dash/{eid}?role={role}>Retour</a></div>"; return render_template_string(S + h)
 @app.route("/paiements/<int:eid>", methods=["GET","POST"])
@@ -383,7 +385,7 @@ def resultats(eid):
         c.execute("INSERT INTO notes(ecole,eleve,matiere,note,type_note) VALUES(?,?,?,?,?)", (eid, num(request.form.get("eleve")), request.form.get("matiere") or "", num(request.form.get("note")), request.form.get("type_note") or "cours")); c.commit()
     ns = c.execute("SELECT notes.*, eleves.nom, eleves.prenom FROM notes JOIN eleves ON notes.eleve=eleves.id WHERE notes.ecole=?", (eid,)).fetchall(); c.close()
     opt = "".join([f"<option value={e['id']}>{e['nom']} {e['prenom']} - {e['classe']}</option>" for e in ev])
-    h = f"<div class=b><h2>Resultats</h2><p>Pour College / Lycee, choisis Cours ou Composition. Pour Primaire, laisse Cours.</p><form method=POST><select name=eleve>{opt}</select><input name=matiere placeholder='Matiere' required><select name=type_note><option value='cours'>Note de Cours</option><option value='composition'>Composition</option></select><input name=note placeholder='Note sur 20'><button>ENREGISTRER NOTE</button></form><table><tr><th>Eleve</th><th>Matiere</th><th>Type</th><th>Note</th></tr>"
+    h = f"<div class=b><h2>Resultats</h2><p>Pour College / Lycee, choisis Cours ou Composition. Pour Primaire, laisse Cours.</p><form method=POST><select name=eleve>{opt}</select><input name=matiere placeholder='Matiere' required><select name=type_note><option value='cours'>Note de Cours</option><option value='composition'>Composition</option></select><input name=note placeholder='Note sur 10 (Primaire) ou 20 (College)'><button>ENREGISTRER NOTE</button></form><table><tr><th>Eleve</th><th>Matiere</th><th>Type</th><th>Note</th></tr>"
     for n in ns: h += f"<tr><td>{n['nom']} {n['prenom']}</td><td>{n['matiere']}</td><td>{safe(n,'type_note','cours')}</td><td>{n['note']}</td></tr>"
     h += f"</table><a href=/dash/{eid}?role={role}>Retour</a></div>"; return render_template_string(S + h)
 @app.route("/bulletin/<int:eid>")
@@ -394,6 +396,7 @@ def bulletin(eid):
     mats = {}
     for n in notes: mats.setdefault(n["matiere"], []).append(n)
     lignes = ""; total = 0; nb = 0
+    sur = sur_quoi(el["classe"])
     for m, ns in mats.items():
         if est_primaire(el["classe"]): moy = sum([x["note"] for x in ns]) / len(ns)
         else:
@@ -401,9 +404,9 @@ def bulletin(eid):
             if cours and compo: moy = (sum(cours)/len(cours) + (sum(compo)/len(compo))*2)/3
             elif compo: moy = sum(compo)/len(compo)
             else: moy = sum(cours)/len(cours) if cours else 0
-        total += moy; nb += 1; lignes += f"<tr><td>{m}</td><td>{round(moy,2)}</td></tr>"
+        total += moy; nb += 1; lignes += f"<tr><td>{m}</td><td>{round(moy,2)} / {sur}</td></tr>"
     moy_gen = round(total / nb, 2) if nb else 0; c.close()
-    return render_template_string(S + f"<div class=b><h2 style='text-align:center'>BULLETIN DE NOTES</h2><h3 style='text-align:center'>{ec['nom'] if ec else ''}</h3><p><b>Eleve :</b> {el['nom']} &nbsp; <b>Classe :</b> {el['classe']}</p><table border=1 width=100% cellpadding=8><tr><th>Matiere</th><th>Moyenne</th></tr>{lignes}</table><h3>Moyenne Generale : {moy_gen} / 20</h3><button onclick='window.print()' style='background:#2e7d32'>⬇️ TELECHARGER LE BULLETIN</button><br><a href=/dash/{el['ecole']}>Retour</a></div>")
+    return render_template_string(S + f"<div class=b><h2 style='text-align:center'>BULLETIN DE NOTES</h2><h3 style='text-align:center'>{ec['nom'] if ec else ''}</h3><p><b>Eleve :</b> {el['nom']} &nbsp; <b>Classe :</b> {el['classe']}</p><table border=1 width=100% cellpadding=8><tr><th>Matiere</th><th>Moyenne</th></tr>{lignes}</table><h3>Moyenne Generale : {moy_gen} / {sur}</h3><button onclick='window.print()' style='background:#2e7d32'>⬇️ TELECHARGER LE BULLETIN</button><br><a href=/dash/{el['ecole']}>Retour</a></div>")
 @app.route("/bulletins/<int:eid>")
 def bulletins_par_classe(eid):
     role = request.args.get("role", "pdg"); classe = request.args.get("classe", "")
