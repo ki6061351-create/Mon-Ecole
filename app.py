@@ -164,6 +164,29 @@ def creer_mdp(uid):
         elif p1 != p2: msg = "<p style='color:red'>Pas les memes !</p>"
         else: c.execute("UPDATE users SET mdp=? WHERE id=?", (p1, uid)); c.commit(); c.close(); return redirect(f"/login-role/{u['ecole']}/{u['role']}")
     c.close(); return render_template_string(S + f"<div class=b><h2>Bonjour {u['prenom']} !</h2><p>Identifiant : <b>{u['identifiant']}</b></p>{msg}<form method=POST><input type=password name=mdp1 placeholder='Creer mot de passe' required><input type=password name=mdp2 placeholder='Confirmer' required><button>TERMINER</button></form></div>")
+@app.route("/utilisateurs/<int:eid>")
+def utilisateurs(eid):
+    c = db(); rows = c.execute("SELECT * FROM users WHERE ecole=?", (eid,)).fetchall(); c.close()
+    h = "<div class=b><h2>👥 Utilisateurs - Reinitialiser</h2><p>Si quelqu'un oublie son mot de passe, clique sur Reinitialiser, mets 1234, dis-lui de se reconnecter avec 1234.</p>"
+    for u in rows:
+        h += f"<div style='border:1px solid #ccc; padding:12px; border-radius:10px; margin:8px 0'><p><b>{u['nom']} {u['prenom']}</b> - {u['role']} - Identifiant : <b>{u['identifiant']}</b></p><a href='/reset-mdp/{u['id']}'><button style='background:#e53935'>🔑 REINITIALISER MOT DE PASSE</button></a></div>"
+    if not rows: h += "<p>Pas encore d'utilisateur. Cree Directeur, Comptable ou Prof d'abord.</p>"
+    h += f"<a href=/dash/{eid}?role=pdg>Retour</a></div>"
+    return render_template_string(S + h)
+@app.route("/reset-mdp/<int:uid>", methods=["GET","POST"])
+def reset_mdp(uid):
+    c = db(); u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
+    if not u: c.close(); return redirect("/")
+    msg = ""
+    if request.method == "POST":
+        p1 = request.form.get("mdp1") or ""; p2 = request.form.get("mdp2") or ""
+        if len(p1) < 4: msg = "<p style='color:red'>Trop court, mets au moins 4 chiffres.</p>"
+        elif p1 != p2: msg = "<p style='color:red'>Pas les memes !</p>"
+        else:
+            c.execute("UPDATE users SET mdp=? WHERE id=?", (p1, uid)); c.commit(); c.close()
+            return f"<div style='text-align:center; padding:30px; font-family:Arial'><h2>✅ Mot de passe change !</h2><p>Dis a {u['prenom']} de se connecter avec le nouveau mot de passe.</p><a href='/utilisateurs/{u['ecole']}'>Retour</a></div>"
+    c.close()
+    return render_template_string(S + f"<div class=b><h2>🔑 Reinitialiser - {u['prenom']} {u['nom']}</h2><p>Identifiant : <b>{u['identifiant']}</b> - Role : {u['role']}</p>{msg}<form method=POST><input type=password name=mdp1 placeholder='Nouveau mot de passe (ex: 1234)' required><input type=password name=mdp2 placeholder='Confirmer' required><button>CHANGER LE MOT DE PASSE</button></form><a href=/utilisateurs/{u['ecole']}>Retour</a></div>")
 @app.route("/dash-prof/<int:eid>/<int:uid>")
 def dash_prof(eid, uid):
     c = db(); e = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone(); u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
@@ -225,7 +248,7 @@ def dash(eid):
         compt_html = f"<div class='section' style='background:#e8f5e9'><h3>2 - COMPTABLE</h3><a href='/paiements/{eid}?role={role}'><button style='padding:12px; margin:3px; background:#2e7d32; color:white'>Gerer Paiements - Recette Jour / Mois</button></a><a href='/recus/{eid}?role={role}'><button style='padding:12px; margin:3px'>Recus par Classe</button></a><a href='/retards/{eid}?role={role}'><button style='padding:12px; margin:3px'>Retards ({retards})</button></a><a href='/eleve/{eid}?role={role}'><button style='padding:12px; margin:3px'>+ Inscrire un eleve</button></a></div>"
     pdg_html = ""
     if role == "pdg":
-        pdg_html = f"<div class='section' style='background:#fff3e0'><h3>3 - PDG / FONDATEUR</h3><a href='/inscrire-directeur/{eid}'><button style='padding:12px; margin:3px; background:#ef6c00; color:white'>+ Inscrire un Directeur</button></a><a href='/inscrire-comptable/{eid}'><button style='padding:12px; margin:3px; background:#ef6c00; color:white'>+ Inscrire un Comptable</button></a><a href='/inscrire-prof/{eid}'><button style='padding:12px; margin:3px; background:#7b1fa2; color:white'>+ Inscrire un Professeur</button></a><a href='/demandes-paiement/{eid}'><button style='padding:12px; margin:3px; background:red; color:white'>💰 Demandes de Paiement - VALIDER</button></a><a href='/abonnement/{eid}'><button style='padding:12px; margin:3px'>Voir Abonnement</button></a><a href='/statistiques/{eid}?role=pdg'><button style='padding:12px; margin:3px'>Statistiques</button></a></div>"
+        pdg_html = f"<div class='section' style='background:#fff3e0'><h3>3 - PDG / FONDATEUR</h3><a href='/inscrire-directeur/{eid}'><button style='padding:12px; margin:3px; background:#ef6c00; color:white'>+ Inscrire un Directeur</button></a><a href='/inscrire-comptable/{eid}'><button style='padding:12px; margin:3px; background:#ef6c00; color:white'>+ Inscrire un Comptable</button></a><a href='/inscrire-prof/{eid}'><button style='padding:12px; margin:3px; background:#7b1fa2; color:white'>+ Inscrire un Professeur</button></a><a href='/utilisateurs/{eid}'><button style='padding:12px; margin:3px; background:#333; color:white'>👥 Utilisateurs - Reinitialiser Mot de Passe</button></a><a href='/demandes-paiement/{eid}'><button style='padding:12px; margin:3px; background:red; color:white'>💰 Demandes de Paiement - VALIDER</button></a><a href='/abonnement/{eid}'><button style='padding:12px; margin:3px'>Voir Abonnement</button></a><a href='/statistiques/{eid}?role=pdg'><button style='padding:12px; margin:3px'>Statistiques</button></a></div>"
     return f"<div style='text-align:center; padding:15px; font-family:Arial; max-width:500px; margin:auto'><h1 style='color:#1a237e'>🎓 KABA EDU</h1><h2>{e['nom']}</h2><p>Bienvenue - Role : {role.upper()} - {type_ecole}</p><div style='display:flex; gap:10px'><div style='background:#e3f2fd; padding:15px; border-radius:15px; flex:1'><h2>{nb_e}</h2><p>Eleves</p></div><div style='background:#fff3e0; padding:15px; border-radius:15px; flex:1'><h2>{nb_p}</h2><p>Profs</p></div><div style='background:#e8f5e9; padding:15px; border-radius:15px; flex:1'><h2>{total} GNF</h2><p>Recettes</p></div></div><br>{top_btns}{dir_html}{compt_html}{pdg_html}<a href='/choisir-role/{eid}'><button style='padding:15px; width:90%; background:#666; color:white; border-radius:10px'>Changer de Role</button></a><a href='/logout'><button style='padding:15px; width:90%; background:red; color:white; border-radius:10px'>Deconnexion</button></a></div>"
 @app.route("/eleves/<int:eid>")
 def eleves_liste(eid):
