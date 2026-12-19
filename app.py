@@ -568,6 +568,41 @@ def valider_paiement(did, eid):
 def refuser_paiement(did, eid):
     c = db(); c.execute("UPDATE demandes_paiement SET statut='refuse' WHERE id=?", (did,)); c.commit(); c.close()
     return f"<div style='text-align:center; padding:30px; font-family:Arial'><h2>❌ Refusé</h2><a href='/demandes-paiement/{eid}'>Retour</a></div>"
+@app.route("/abonnement/<int:eid>")
+def abonnement(eid):
+    c = db(); e = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone(); c.close()
+    return f"<div style='text-align:center; padding:20px; font-family:Arial'><h1>KABA EDU</h1><h2>Tes 7 jours d'essai sont finis</h2><p>{e['nom'] if e else ''}</p><div style='border:2px solid green; padding:20px; border-radius:15px'><h3>PAR MOIS</h3><h2>300.000 GNF / mois</h2><a href='/payer/{eid}/300000'><button style='padding:15px; width:100%; background:green; color:white; border:none; border-radius:10px'>PAYER 1 MOIS</button></a></div><div style='border:2px solid orange; padding:20px; border-radius:15px; background:#fff8e1'><h3>ANNEE - 9 MOIS</h3><h2>2.500.000 GNF / an</h2><a href='/payer/{eid}/2500000'><button style='padding:15px; width:100%; background:#ef6c00; color:white; border:none; border-radius:10px'>PAYER ANNEE</button></a></div></div>"
+
+@app.route("/payer/<int:eid>/<int:montant>", methods=["GET", "POST"])
+def payer(eid, montant):
+    from datetime import date
+    c = db(); e = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone()
+    if request.method == "POST":
+        code = request.form.get("code") or ""; tel = request.form.get("tel") or ""
+        c.execute("INSERT INTO demandes_paiement(ecole,nom_ecole,montant,code,tel_envoyeur,statut,date) VALUES(?,?,?,?,?,?,?)", (eid, e['nom'] if e else '', montant, code, tel, 'en_attente', str(date.today())))
+        c.commit(); c.close()
+        return "<div style='text-align:center; padding:30px; font-family:Arial'><h2>✅ Demande envoyée !</h2><p>Le PDG va vérifier et valider.</p><a href='/'>Retour</a></div>"
+    c.close()
+    return f"<div style='text-align:center; padding:20px; font-family:Arial'><h2>Payer {montant} GNF</h2><div style='background:#fff3e0; padding:20px; border-radius:15px'><p>Envoie sur Orange Money :<br>Numéro : <b>623 96 27 90</b><br>Nom : <b>KAIRABA KABA</b><br>Montant : <b>{montant} GNF</b></p></div><form method=POST><input name=tel placeholder='Ton numéro qui a envoyé' required style='width:100%; padding:12px; margin:7px 0'><input name=code placeholder='Code Orange Money' required style='width:100%; padding:12px; margin:7px 0'><button style='padding:15px; width:100%; background:green; color:white; border:none; border-radius:10px'>J AI PAYÉ</button></form></div>"
+
+@app.route("/demandes-paiement/<int:eid>")
+def demandes_paiement(eid):
+    c = db(); rows = c.execute("SELECT demandes_paiement.*, ecoles.tel as tel_ecole, ecoles.directeur as nom_directeur FROM demandes_paiement LEFT JOIN ecoles ON demandes_paiement.ecole = ecoles.id WHERE demandes_paiement.statut='en_attente' ORDER BY demandes_paiement.id DESC").fetchall(); c.close()
+    h = "<div style='padding:15px; font-family:Arial; max-width:600px; margin:auto'><h2>Demandes de Paiement - TOI SEUL PDG</h2><p>Vérifie sur ton Orange Money 623 96 27 90 !</p>"
+    if not rows: h += "<p>Aucune demande.</p>"
+    for r in rows:
+        h += f"<div style='border:2px solid orange; padding:15px; border-radius:12px; margin:10px 0'><p><b>Ecole :</b> {r['nom_ecole']}<br><b>Directeur :</b> {r['nom_directeur']}<br><b>📞 Numéro école :</b> {r['tel_ecole']}<br><b>📞 Numéro envoyeur :</b> {r['tel_envoyeur']}<br><b>Montant :</b> {r['montant']} GNF<br><b>Code :</b> {r['code']}</p><a href='/valider-paiement/{r['id']}/{eid}'><button style='padding:12px; background:green; color:white; border:none; border-radius:8px; width:48%'>✅ VALIDER</button></a> <a href='/refuser-paiement/{r['id']}/{eid}'><button style='padding:12px; background:red; color:white; border:none; border-radius:8px; width:48%'>❌ REFUSER</button></a><br><br><a href='tel:{r['tel_envoyeur']}'><button style='padding:12px; background:#1976d2; color:white; border:none; border-radius:8px; width:100%'>📞 APPELER RAPIDEMENT</button></a></div>"
+    h += f"<a href='/dash/{eid}?role=pdg'>Retour</a></div>"; return h
+
+@app.route("/valider-paiement/<int:did>/<int:eid>")
+def valider_paiement(did, eid):
+    c = db(); c.execute("UPDATE demandes_paiement SET statut='valide' WHERE id=?", (did,)); c.commit(); c.close()
+    return f"<div style='text-align:center; padding:30px'><h2>✅ Validé !</h2><a href='/demandes-paiement/{eid}'>Retour</a></div>"
+
+@app.route("/refuser-paiement/<int:did>/<int:eid>")
+def refuser_paiement(did, eid):
+    c = db(); c.execute("UPDATE demandes_paiement SET statut='refuse' WHERE id=?", (did,)); c.commit(); c.close()
+    return f"<div style='text-align:center; padding:30px'><h2>❌ Refusé</h2><a href='/demandes-paiement/{eid}'>Retour</a></div>"
 
 
 if __name__ == "__main__":
