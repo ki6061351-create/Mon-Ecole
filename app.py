@@ -27,6 +27,10 @@ def gen_identifiant(nom):
 CLASSES = ["Petite Section","Moyenne Section","Grande Section","CI","CP1","CP2","CE1","CE2","CM1","CM2","7eme","8eme","9eme","10eme","11eme","12eme","Terminale"]
 CLASSES_OPTIONS = "".join([f"<option>{c}</option>" for c in CLASSES])
 
+@app.errorhandler(404)
+def page_introuvable(e):
+    return redirect("/")
+
 @app.route("/")
 def home():
     return "<div style='text-align:center; padding:20px; font-family:Arial; max-width:500px; margin:auto'><h1 style='color:#1a237e; font-size:36px'>🎓 KABA EDU</h1><p style='color:grey'>L'ecole connectee</p><h2>Bienvenue sur <span style='color:#1976d2'>KABA EDU</span></h2><p>Gerez vos eleves, vos enseignants et vos finances en toute simplicite.</p><br><a href='/inscrire-ecole'><button style='padding:15px 25px; background:#2e7d32; color:white; border:none; border-radius:10px; font-size:16px; margin:5px'>Commencer Gratuitement</button></a><a href='/liste'><button style='padding:15px 25px; background:#1976d2; color:white; border:none; border-radius:10px; font-size:16px; margin:5px'>Se Connecter</button></a><br><br><p style='color:grey; font-size:12px'>© 2026 KABA EDU</p></div>"
@@ -76,7 +80,7 @@ def login_role(eid, role):
             else: msg = "<p style='color:red'>Mot de passe PDG faux !</p>"
         else:
             u = c.execute("SELECT * FROM users WHERE ecole=? AND role=? AND identifiant=?", (eid, role, identifiant)).fetchone()
-            if not u: msg = "<p style='color:red'>Identifiant introuvable.</p>"
+            if not u: msg = "<p style='color:red'>Pas encore de " + role + " cree. Demande au PDG de creer un " + role + " d'abord, puis reviens avec ton identifiant.</p>"
             elif not u["mdp"]: c.close(); return redirect(f"/creer-mdp/{u['id']}")
             elif u["mdp"] == mdp: c.close(); return redirect(f"/dash/{eid}?role={role}")
             else: msg = "<p style='color:red'>Mot de passe faux !</p>"
@@ -84,7 +88,7 @@ def login_role(eid, role):
     titre = {"directeur":"DIRECTEUR","comptable":"COMPTABLE","pdg":"PDG / FONDATEUR"}.get(role, role.upper())
     h = f"<div class=b><h2>{titre}</h2>{msg}<p>{e['nom']}</p><form method=POST>"
     if role != "pdg": h += "<input name=identifiant placeholder='Ton identifiant' required>"
-    h += "<input type=password name=mdp placeholder='Mot de passe' required><button>ENTRER</button></form><a href=/choisir-role/{eid}>Retour</a></div>"
+    h += f"<input type=password name=mdp placeholder='Mot de passe' required><button>ENTRER</button></form><a href=/choisir-role/{eid}>Retour</a></div>"
     return render_template_string(S + h)
 
 @app.route("/inscrire-directeur/<int:eid>", methods=["GET", "POST"])
@@ -271,7 +275,6 @@ def supprimer_ecole(eid):
         else: return render_template_string(S + "<div class=b><h2>Code faux !</h2><a href=/liste>Retour</a></div>")
     return render_template_string(S + "<div class=b><h2>Supprimer cette ecole ?</h2><form method=POST><input type=password name=code placeholder='CODE FONDATEUR' required><button>SUPPRIMER DEFINITIVEMENT</button></form><a href=/liste>Annuler</a></div>")
 
-# --- PAIEMENT ABONNEMENT - KAIRABA KABA ---
 @app.route("/abonnement/<int:eid>")
 def abonnement(eid):
     c = db(); e = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone(); c.close()
