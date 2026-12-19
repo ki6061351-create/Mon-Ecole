@@ -355,9 +355,7 @@ def resultats(eid):
     h += f"</table><a href=/dash/{eid}?role={role}>Retour</a></div>"
     return render_template_string(S + h)
 
-@app.route("/abonnement")
-def abonnement():
-    return "<h2 style='text-align:center'>Abonnement KAIRABA KABA</h2><div style='text-align:center; padding:20px'><div style='border:2px solid blue; padding:20px; margin:10px; border-radius:15px'><h3>PAR MOIS</h3><h2>300.000 GNF / mois</h2></div><div style='border:2px solid orange; padding:20px; margin:10px; border-radius:15px; background:#fff8e1'><h3>ANNEE SCOLAIRE - 9 MOIS</h3><h2>2.500.000 GNF / an</h2></div><a href='/'>Retour</a></div>"
+
 
 @app.route("/fondateur/<int:eid>")
 def fondateur(eid):
@@ -485,25 +483,7 @@ def retards2(eid=None):
 def emploi2(eid=None):
     back = f"/dash/{eid}?role=pdg" if eid else "/"
     return f"<div class=b><h2>Emploi du Temps</h2><p>Lundi - Vendredi: 8h - 16h</p><p>Samedi: 9h - 12h</p><br><a href='{back}'>Retour</a></div>"
-@app.route("/abonnement/<int:eid>")
-def abonnement(eid):
-    c = db(); e = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone(); c.close()
-    return f"""
-    <div style='text-align:center; padding:20px; font-family:Arial; max-width:500px; margin:auto'>
-        <h1>🎓 KABA EDU</h1>
-        <h2>Tes 7 jours d'essai sont finis</h2>
-        <p>Ecole : {e['nom'] if e else ''}</p>
-        <div style='border:2px solid #2e7d32; padding:20px; border-radius:15px; margin:10px'>
-            <h3>PAR MOIS</h3><h2>300.000 GNF / mois</h2>
-            <a href='/payer/{eid}/300000'><button style='padding:15px; width:100%; background:#2e7d32; color:white; border:none; border-radius:10px'>PAYER 1 MOIS</button></a>
-        </div>
-        <div style='border:2px solid #ef6c00; padding:20px; border-radius:15px; background:#fff8e1; margin:10px'>
-            <h3>ANNEE SCOLAIRE - 9 MOIS</h3><h2>2.500.000 GNF / an</h2>
-            <a href='/payer/{eid}/2500000'><button style='padding:15px; width:100%; background:#ef6c00; color:white; border:none; border-radius:10px'>PAYER ANNEE</button></a>
-        </div>
-        <a href='/'>Retour</a>
-    </div>
-    """
+
 
 @app.route("/payer/<int:eid>/<int:montant>", methods=["GET", "POST"])
 def payer(eid, montant):
