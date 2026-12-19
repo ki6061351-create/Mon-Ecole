@@ -19,6 +19,7 @@ def init():
     c.execute("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, ecole INTEGER, eleve INTEGER, matiere TEXT, note REAL)")
     c.execute("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, ecole INTEGER, nom TEXT, prenom TEXT, tel TEXT, role TEXT, identifiant TEXT, mdp TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS paiements(id INTEGER PRIMARY KEY, ecole INTEGER, eleve INTEGER, montant INTEGER, date TEXT)")
+    c.execute("CREATE TABLE IF NOT EXISTS demandes_paiement(id INTEGER PRIMARY KEY, ecole INTEGER, nom_ecole TEXT, montant INTEGER, code TEXT, tel_envoyeur TEXT, statut TEXT, date TEXT)")
     c.commit(); c.close()
 
 init()
@@ -356,7 +357,7 @@ def resultats(eid):
 
 @app.route("/abonnement")
 def abonnement():
-    return "<h2 style='text-align:center'>Abonnement KABA EDU</h2><div style='text-align:center; padding:20px'><div style='border:2px solid blue; padding:20px; margin:10px; border-radius:15px'><h3>PAR MOIS</h3><h2>300.000 GNF / mois</h2></div><div style='border:2px solid orange; padding:20px; margin:10px; border-radius:15px; background:#fff8e1'><h3>ANNEE SCOLAIRE - 9 MOIS</h3><h2>2.500.000 GNF / an</h2></div><a href='/'>Retour</a></div>"
+    return "<h2 style='text-align:center'>Abonnement KAIRABA KABA</h2><div style='text-align:center; padding:20px'><div style='border:2px solid blue; padding:20px; margin:10px; border-radius:15px'><h3>PAR MOIS</h3><h2>300.000 GNF / mois</h2></div><div style='border:2px solid orange; padding:20px; margin:10px; border-radius:15px; background:#fff8e1'><h3>ANNEE SCOLAIRE - 9 MOIS</h3><h2>2.500.000 GNF / an</h2></div><a href='/'>Retour</a></div>"
 
 @app.route("/fondateur/<int:eid>")
 def fondateur(eid):
@@ -484,6 +485,90 @@ def retards2(eid=None):
 def emploi2(eid=None):
     back = f"/dash/{eid}?role=pdg" if eid else "/"
     return f"<div class=b><h2>Emploi du Temps</h2><p>Lundi - Vendredi: 8h - 16h</p><p>Samedi: 9h - 12h</p><br><a href='{back}'>Retour</a></div>"
+@app.route("/abonnement/<int:eid>")
+def abonnement(eid):
+    c = db(); e = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone(); c.close()
+    return f"""
+    <div style='text-align:center; padding:20px; font-family:Arial; max-width:500px; margin:auto'>
+        <h1>🎓 KABA EDU</h1>
+        <h2>Tes 7 jours d'essai sont finis</h2>
+        <p>Ecole : {e['nom'] if e else ''}</p>
+        <div style='border:2px solid #2e7d32; padding:20px; border-radius:15px; margin:10px'>
+            <h3>PAR MOIS</h3><h2>300.000 GNF / mois</h2>
+            <a href='/payer/{eid}/300000'><button style='padding:15px; width:100%; background:#2e7d32; color:white; border:none; border-radius:10px'>PAYER 1 MOIS</button></a>
+        </div>
+        <div style='border:2px solid #ef6c00; padding:20px; border-radius:15px; background:#fff8e1; margin:10px'>
+            <h3>ANNEE SCOLAIRE - 9 MOIS</h3><h2>2.500.000 GNF / an</h2>
+            <a href='/payer/{eid}/2500000'><button style='padding:15px; width:100%; background:#ef6c00; color:white; border:none; border-radius:10px'>PAYER ANNEE</button></a>
+        </div>
+        <a href='/'>Retour</a>
+    </div>
+    """
+
+@app.route("/payer/<int:eid>/<int:montant>", methods=["GET", "POST"])
+def payer(eid, montant):
+    from datetime import date
+    c = db(); e = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone()
+    if request.method == "POST":
+        code = request.form.get("code") or ""; tel = request.form.get("tel") or ""
+        c.execute("INSERT INTO demandes_paiement(ecole,nom_ecole,montant,code,tel_envoyeur,statut,date) VALUES(?,?,?,?,?,?,?)", (eid, e['nom'] if e else '', montant, code, tel, 'en_attente', str(date.today())))
+        c.commit(); c.close()
+        return f"<div style='text-align:center; padding:30px; font-family:Arial'><h2>✅ Demande envoyée !</h2><p>Le PDG va vérifier ton paiement et valider.</p><a href='/'>Retour</a></div>"
+    c.close()
+    return f"""
+    <div style='text-align:center; padding:20px; font-family:Arial; max-width:500px; margin:auto'>
+        <h2>Payer {montant} GNF</h2>
+        <div style='background:#fff3e0; padding:20px; border-radius:15px; text-align:left'>
+            <p><b>1. Envoie l'argent sur Orange Money :</b></p>
+            <p>Numéro : <b style='font-size:22px'>623 96 27 90</b><br>Nom : <b style='font-size:22px'>KAIRABA KABA</b><br>Montant : <b>{montant} GNF</b></p>
+        </div>
+        <form method=POST>
+            <input name=tel placeholder='Ton numéro qui a envoyé' required style='width:100%; padding:12px; margin:7px 0'>
+            <input name=code placeholder='Code Orange Money (ex: OM123456)' required style='width:100%; padding:12px; margin:7px 0'>
+            <button style='padding:15px; width:100%; background:#2e7d32; color:white; border:none; border-radius:10px'>J'AI PAYÉ</button>
+        </form>
+    </div>
+    """
+
+@app.route("/demandes-paiement/<int:eid>")
+def demandes_paiement(eid):
+    c = db()
+    rows = c.execute("""
+        SELECT demandes_paiement.*, ecoles.tel as tel_ecole, ecoles.directeur as nom_directeur
+        FROM demandes_paiement
+        LEFT JOIN ecoles ON demandes_paiement.ecole = ecoles.id
+        WHERE demandes_paiement.statut='en_attente'
+        ORDER BY demandes_paiement.id DESC
+    """).fetchall()
+    c.close()
+    h = "<div style='padding:15px; font-family:Arial; max-width:600px; margin:auto'><h2>Demandes de Paiement - TOI SEUL PDG</h2><p>Vérifie sur ton Orange Money 623 96 27 90 si l'argent est arrivé avant de valider !</p>"
+    if not rows: h += "<p>Aucune demande pour le moment.</p>"
+    for r in rows:
+        h += f"""<div style='border:2px solid orange; padding:15px; border-radius:12px; margin:10px 0'>
+        <p><b>Ecole :</b> {r['nom_ecole']}<br>
+        <b>Directeur :</b> {r['nom_directeur']}<br>
+        <b>📞 Numéro de l'école :</b> <span style='font-size:20px; color:green'>{r['tel_ecole']}</span><br>
+        <b>📞 Numéro qui a envoyé :</b> <span style='font-size:20px; color:blue'>{r['tel_envoyeur']}</span><br>
+        <b>Montant :</b> {r['montant']} GNF<br>
+        <b>Code :</b> {r['code']}<br>
+        <b>Date :</b> {r['date']}</p>
+        <a href='/valider-paiement/{r['id']}/{eid}'><button style='padding:12px; background:green; color:white; border:none; border-radius:8px; width:48%'>✅ VALIDER</button></a>
+        <a href='/refuser-paiement/{r['id']}/{eid}'><button style='padding:12px; background:red; color:white; border:none; border-radius:8px; width:48%'>❌ REFUSER</button></a>
+        <br><br><a href='tel:{r['tel_envoyeur']}'><button style='padding:12px; background:#1976d2; color:white; border:none; border-radius:8px; width:100%'>📞 APPELER RAPIDEMENT</button></a>
+        </div>"""
+    h += f"<a href='/dash/{eid}?role=pdg'>Retour</a></div>"
+    return h
+
+@app.route("/valider-paiement/<int:did>/<int:eid>")
+def valider_paiement(did, eid):
+    c = db(); c.execute("UPDATE demandes_paiement SET statut='valide' WHERE id=?", (did,)); c.commit(); c.close()
+    return f"<div style='text-align:center; padding:30px; font-family:Arial'><h2>✅ Validé !</h2><p>L'école peut continuer.</p><a href='/demandes-paiement/{eid}'>Retour</a></div>"
+
+@app.route("/refuser-paiement/<int:did>/<int:eid>")
+def refuser_paiement(did, eid):
+    c = db(); c.execute("UPDATE demandes_paiement SET statut='refuse' WHERE id=?", (did,)); c.commit(); c.close()
+    return f"<div style='text-align:center; padding:30px; font-family:Arial'><h2>❌ Refusé</h2><a href='/demandes-paiement/{eid}'>Retour</a></div>"
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 5000)))
