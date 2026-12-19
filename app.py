@@ -9,13 +9,13 @@ def db():
 def init():
     c = db()
     c.execute("CREATE TABLE IF NOT EXISTS ecoles(id INTEGER PRIMARY KEY, nom TEXT, directeur TEXT, tel TEXT, ville TEXT, mdp TEXT, type_ecole TEXT DEFAULT 'Mixte', email TEXT DEFAULT '')")
-    c.execute("CREATE TABLE IF NOT EXISTS eleves(id INTEGER PRIMARY KEY, ecole INTEGER, nom TEXT, prenom TEXT, classe TEXT, parent TEXT, tel TEXT, total INTEGER, paye INTEGER)")
+    c.execute("CREATE TABLE IF NOT EXISTS eleves(id INTEGER PRIMARY KEY, ecole INTEGER, nom TEXT, prenom TEXT, classe TEXT, parent TEXT, tel TEXT, total INTEGER, paye INTEGER, matricule TEXT DEFAULT '')")
     c.execute("CREATE TABLE IF NOT EXISTS profs(id INTEGER PRIMARY KEY, ecole INTEGER, nom TEXT, prenom TEXT, matiere TEXT, tel TEXT, classe TEXT, cycle TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, ecole INTEGER, eleve INTEGER, matiere TEXT, note REAL, type_note TEXT DEFAULT 'cours')")
     c.execute("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, ecole INTEGER, nom TEXT, prenom TEXT, tel TEXT, role TEXT, identifiant TEXT, mdp TEXT, prof_classe TEXT DEFAULT '', prof_matiere TEXT DEFAULT '', prof_cycle TEXT DEFAULT '')")
     c.execute("CREATE TABLE IF NOT EXISTS paiements(id INTEGER PRIMARY KEY, ecole INTEGER, eleve INTEGER, montant INTEGER, date TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS demandes_paiement(id INTEGER PRIMARY KEY, ecole INTEGER, nom_ecole TEXT, montant INTEGER, code TEXT, tel_envoyeur TEXT, statut TEXT, date TEXT)")
-    for sql in ["ALTER TABLE ecoles ADD COLUMN type_ecole TEXT DEFAULT 'Mixte'", "ALTER TABLE ecoles ADD COLUMN email TEXT DEFAULT ''", "ALTER TABLE notes ADD COLUMN type_note TEXT DEFAULT 'cours'", "ALTER TABLE users ADD COLUMN prof_classe TEXT DEFAULT ''", "ALTER TABLE users ADD COLUMN prof_matiere TEXT DEFAULT ''", "ALTER TABLE users ADD COLUMN prof_cycle TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN prenom TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN cycle TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN tel TEXT DEFAULT ''"]:
+    for sql in ["ALTER TABLE eleves ADD COLUMN matricule TEXT DEFAULT ''", "ALTER TABLE ecoles ADD COLUMN type_ecole TEXT DEFAULT 'Mixte'", "ALTER TABLE ecoles ADD COLUMN email TEXT DEFAULT ''", "ALTER TABLE notes ADD COLUMN type_note TEXT DEFAULT 'cours'", "ALTER TABLE users ADD COLUMN prof_classe TEXT DEFAULT ''", "ALTER TABLE users ADD COLUMN prof_matiere TEXT DEFAULT ''", "ALTER TABLE users ADD COLUMN prof_cycle TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN prenom TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN cycle TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN tel TEXT DEFAULT ''"]:
         try: c.execute(sql)
         except: pass
     c.commit(); c.close()
@@ -27,6 +27,11 @@ def num(v):
 def gen_identifiant(nom):
     base = "".join([x for x in (nom or "USER").upper() if x.isalpha()])[:6] or "USER"
     return f"{base}-{random.randint(1000,9999)}"
+def gen_matricule(c, eid, ecole_nom):
+    annee = date.today().year
+    base = "".join([x for x in (ecole_nom or "ECOLE").upper() if x.isalpha()])[:4] or "ECOLE"
+    nb = c.execute("SELECT COUNT(*) FROM eleves WHERE ecole=?", (eid,)).fetchone()[0] + 1
+    return f"{base}-{annee}-{nb:03d}"
 def safe(row, key, default=""):
     try:
         if key in row.keys(): return row[key] if row[key] is not None else default
@@ -53,7 +58,7 @@ def moyenne_eleve(c, eleve_id, classe):
         else:
             cours = [x["note"] for x in ns if (safe(x,"type_note","cours")) == "cours"]
             compo = [x["note"] for x in ns if (safe(x,"type_note","")) == "composition"]
-            if cours and compo: moy = (sum(cours)/len(cours) + (sum(compo)/len(compo))*2)/3
+            if cours and compo: moy = (sum(cours)/len(cours) + (sum(compo)/len(compo))*2) / 3
             elif compo: moy = sum(compo)/len(compo)
             elif cours: moy = sum(cours)/len(cours)
             else: moy = sum([x["note"] for x in ns])/len(ns)
@@ -252,7 +257,7 @@ def prof_classe(eid, uid):
     c = db(); u = c.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone(); eleves = c.execute("SELECT * FROM eleves WHERE ecole=? AND classe=?", (eid, classe)).fetchall(); c.close()
     h = f"<div class=b><h2>📚 {classe} - {safe(u,'prof_matiere','')}</h2><p>Prof : {u['prenom']} {u['nom']}</p><p>Tape sur un eleve pour mettre sa note :</p>"
     for el in eleves:
-        h += f"<p><b>{el['nom']} {el['prenom']}</b> - <a href='/prof-note/{eid}/{uid}/{el['id']}'>Mettre Note</a></p>"
+        h += f"<p><b>{el['nom']} {el['prenom']}</b> - Matricule : {safe(el,'matricule','-')} - <a href='/prof-note/{eid}/{uid}/{el['id']}'>Mettre Note</a></p>"
     if not eleves: h += "<p>Pas encore d'eleve dans cette classe.</p>"
     h += f"<a href=/dash-prof/{eid}/{uid}>Retour</a></div>"; return render_template_string(S + h)
 @app.route("/prof-note/<int:eid>/<int:uid>/<int:eleve_id>", methods=["GET","POST"])
@@ -271,7 +276,7 @@ def prof_note(eid, uid, eleve_id):
         form_matiere = "<label><b>Matiere :</b></label><select name=matiere><option>Francais</option><option>Maths</option><option>Anglais</option><option>Histoire-Geo</option><option>Physique</option><option>Chimie</option><option>Biologie</option></select><input type=hidden name=type_note value='cours'>"
     else:
         form_matiere = f"<p>Matiere : <b>{safe(u,'prof_matiere','')}</b></p><label><b>Type de note :</b></label><select name=type_note><option value='cours'>Note de Cours</option><option value='composition'>Composition</option></select>"
-    return render_template_string(S + f"<div class=b><h2>Mettre Note - {el['nom']} {el['prenom']}</h2><p>Classe : {el['classe']} - Note sur {sur}</p><form method=POST>{form_matiere}<input name=note placeholder='Note sur {sur}' required><button>ENREGISTRER NOTE</button></form><a href=/prof-classe/{eid}/{uid}?classe={el['classe']}>Retour</a></div>")
+    return render_template_string(S + f"<div class=b><h2>Mettre Note - {el['nom']} {el['prenom']}</h2><p>Classe : {el['classe']} - Matricule : {safe(el,'matricule','-')} - Note sur {sur}</p><form method=POST>{form_matiere}<input name=note placeholder='Note sur {sur}' required><button>ENREGISTRER NOTE</button></form><a href=/prof-classe/{eid}/{uid}?classe={el['classe']}>Retour</a></div>")
 @app.route("/dash/<int:eid>")
 def dash(eid):
     role = request.args.get("role", "pdg")
@@ -303,6 +308,7 @@ def eleves_liste(eid):
     for cl in classes:
         sel = "selected" if cl == classe_filtre else ""; h += f"<option {sel}>{cl}</option>"
     h += f"</select><input type=hidden name=role value={role}></form>"
+    if classe_filtre: h += f"<a href='/imprimer-liste/{eid}?role={role}&classe={classe_filtre}'><button style='background:#1976d2'>⬇️ TELECHARGER LA LISTE DE {classe_filtre} EN UN COUP</button></a>"
     for titre_section, liste_classes in [("🧒 PRIMAIRE", PRIMAIRE), ("🎓 COLLEGE / LYCEE", COLLEGE_LYCEE)]:
         if ec and safe(ec,"type_ecole","Mixte") == "Primaire" and titre_section.startswith("🎓"): continue
         if ec and safe(ec,"type_ecole","Mixte") == "College-Lycee" and titre_section.startswith("🧒"): continue
@@ -311,7 +317,7 @@ def eleves_liste(eid):
             h += f"<h2>{titre_section}</h2>"
             for cl in sec:
                 h += f"<h3 class=classe>📚 {cl} - {len(groupes[cl])} eleves</h3>"
-                for r in groupes[cl]: h += f"<p><b>{r['nom']} {r['prenom']}</b> - Paye: {r['paye']} / {r['total']} - <a href=/bulletin/{r['id']}>Bulletin</a></p>"
+                for r in groupes[cl]: h += f"<p><b>{r['nom']} {r['prenom']}</b> - Matricule : <b>{safe(r,'matricule','-')}</b> - Paye: {r['paye']} / {r['total']} - <a href=/bulletin/{r['id']}>Bulletin</a></p>"
     h += f"<a href=/dash/{eid}?role={role}>Retour</a></div>"; return render_template_string(S + h)
 @app.route("/classement/<int:eid>")
 def classement(eid):
@@ -335,7 +341,7 @@ def classement(eid):
         if not resultats: h += "<p>Pas encore de notes pour cette classe.</p>"
         for i, (el, moy) in enumerate(resultats, start=1):
             medaille = "🥇" if i==1 else "🥈" if i==2 else "🥉" if i==3 else f"{i}eme"
-            h += f"<p><b>{medaille} - {el['nom']} {el['prenom']}</b> - {moy} / {sur}</p>"
+            h += f"<p><b>{medaille} - {el['nom']} {el['prenom']}</b> - Matricule : {safe(el,'matricule','-')} - {moy} / {sur}</p>"
         h += "<button onclick='window.print()' style='background:#2e7d32'>⬇️ TELECHARGER LE RESULTAT</button><p style='color:grey; font-size:14px'>Quand tu cliques, choisis 'Enregistrer en PDF' - ca se telecharge dans ton telephone.</p>"
     h += f"<a href=/dash/{eid}?role={role}>Retour</a></div>"; return render_template_string(S + h)
 @app.route("/paiements/<int:eid>", methods=["GET","POST"])
@@ -349,13 +355,13 @@ def paiements(eid):
     total_du = c.execute("SELECT SUM(total) FROM eleves WHERE ecole=?", (eid,)).fetchone()[0] or 0
     recette_jour = c.execute("SELECT SUM(montant) FROM paiements WHERE ecole=? AND date=?", (eid, today)).fetchone()[0] or 0
     recette_mois = c.execute("SELECT SUM(montant) FROM paiements WHERE ecole=? AND date LIKE ?", (eid, mois + "%")).fetchone()[0] or 0
-    c.close(); opt = "".join([f"<option value={r['id']}>{r['nom']} {r['prenom']} - {r['classe']}</option>" for r in rows])
+    c.close(); opt = "".join([f"<option value={r['id']}>{r['nom']} {r['prenom']} - {safe(r,'matricule','')} - {r['classe']}</option>" for r in rows])
     h = f"<div class=b><h2>Argent de mon ecole</h2><div style='background:#e8f5e9; padding:12px; border-radius:10px'><p><b>💰 Recette du jour ({today}) : {recette_jour} GNF</b><br><b>📅 Recette du mois ({mois}) : {recette_mois} GNF</b><br><b>Total paye : {total_paye} GNF</b><br><b>Total du : {total_du} GNF</b></p></div><form method=POST><select name=eleve>{opt}</select><input name=montant placeholder='Montant paye' required><button>ENREGISTRER PAIEMENT</button></form>"
     groupes = {}
     for r in rows: groupes.setdefault(r["classe"] or "Sans classe", []).append(r)
     for cl in sorted(groupes.keys()):
         h += f"<h3 class=classe>{cl}</h3>"
-        for r in groupes[cl]: h += f"<p>{r['nom']} {r['prenom']} - Paye {r['paye']} / {r['total']}</p>"
+        for r in groupes[cl]: h += f"<p>{r['nom']} {r['prenom']} - Matricule : {safe(r,'matricule','-')} - Paye {r['paye']} / {r['total']}</p>"
     h += f"<a href=/dash/{eid}?role={role}>Retour</a></div>"; return render_template_string(S + h)
 @app.route("/eleve/<int:eid>", methods=["GET","POST"])
 def eleve(eid):
@@ -364,7 +370,10 @@ def eleve(eid):
     classes = classes_pour_ecole(e0)
     opts = "".join([f"<option>{x}</option>" for x in classes])
     if request.method == "POST":
-        c = db(); c.execute("INSERT INTO eleves(ecole,nom,prenom,classe,parent,tel,total,paye) VALUES(?,?,?,?,?,?,?,?)", (eid, request.form.get("nom") or "", request.form.get("prenom") or "", request.form.get("classe") or "", request.form.get("parent") or "", request.form.get("tel") or "", num(request.form.get("total")), num(request.form.get("paye")))); c.commit(); c.close(); return redirect(f"/eleves/{eid}?role={role}&classe={request.form.get('classe') or ''}")
+        c = db(); ec0 = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone(); mat = gen_matricule(c, eid, ec0["nom"] if ec0 else "ECOLE")
+        try: c.execute("INSERT INTO eleves(ecole,nom,prenom,classe,parent,tel,total,paye,matricule) VALUES(?,?,?,?,?,?,?,?,?)", (eid, request.form.get("nom") or "", request.form.get("prenom") or "", request.form.get("classe") or "", request.form.get("parent") or "", request.form.get("tel") or "", num(request.form.get("total")), num(request.form.get("paye")), mat))
+        except: c.execute("INSERT INTO eleves(ecole,nom,prenom,classe,parent,tel,total,paye) VALUES(?,?,?,?,?,?,?,?)", (eid, request.form.get("nom") or "", request.form.get("prenom") or "", request.form.get("classe") or "", request.form.get("parent") or "", request.form.get("tel") or "", num(request.form.get("total")), num(request.form.get("paye"))))
+        c.commit(); c.close(); return redirect(f"/eleves/{eid}?role={role}&classe={request.form.get('classe') or ''}")
     return render_template_string(S + f"<div class=b><h2>Inscrire un eleve par Classe</h2><form method=POST><input name=nom placeholder='Nom' required><input name=prenom placeholder='Prenom' required><select name=classe required>{opts}</select><input name=parent placeholder='Parent' required><input name=tel placeholder='Telephone' required><input name=total placeholder='Frais total'><input name=paye placeholder='Frais paye'><button>ENREGISTRER DANS SA CLASSE</button></form><a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/profs/<int:eid>", methods=["GET","POST"])
 def profs(eid):
@@ -384,7 +393,7 @@ def resultats(eid):
     if request.method == "POST":
         c.execute("INSERT INTO notes(ecole,eleve,matiere,note,type_note) VALUES(?,?,?,?,?)", (eid, num(request.form.get("eleve")), request.form.get("matiere") or "", num(request.form.get("note")), request.form.get("type_note") or "cours")); c.commit()
     ns = c.execute("SELECT notes.*, eleves.nom, eleves.prenom FROM notes JOIN eleves ON notes.eleve=eleves.id WHERE notes.ecole=?", (eid,)).fetchall(); c.close()
-    opt = "".join([f"<option value={e['id']}>{e['nom']} {e['prenom']} - {e['classe']}</option>" for e in ev])
+    opt = "".join([f"<option value={e['id']}>{e['nom']} {e['prenom']} - {safe(e,'matricule','')} - {e['classe']}</option>" for e in ev])
     h = f"<div class=b><h2>Resultats</h2><p>Pour College / Lycee, choisis Cours ou Composition. Pour Primaire, laisse Cours.</p><form method=POST><select name=eleve>{opt}</select><input name=matiere placeholder='Matiere' required><select name=type_note><option value='cours'>Note de Cours</option><option value='composition'>Composition</option></select><input name=note placeholder='Note sur 10 (Primaire) ou 20 (College)'><button>ENREGISTRER NOTE</button></form><table><tr><th>Eleve</th><th>Matiere</th><th>Type</th><th>Note</th></tr>"
     for n in ns: h += f"<tr><td>{n['nom']} {n['prenom']}</td><td>{n['matiere']}</td><td>{safe(n,'type_note','cours')}</td><td>{n['note']}</td></tr>"
     h += f"</table><a href=/dash/{eid}?role={role}>Retour</a></div>"; return render_template_string(S + h)
@@ -401,12 +410,12 @@ def bulletin(eid):
         if est_primaire(el["classe"]): moy = sum([x["note"] for x in ns]) / len(ns)
         else:
             cours = [x["note"] for x in ns if (safe(x,"type_note","cours"))=="cours"]; compo = [x["note"] for x in ns if (safe(x,"type_note",""))=="composition"]
-            if cours and compo: moy = (sum(cours)/len(cours) + (sum(compo)/len(compo))*2)/3
+            if cours and compo: moy = (sum(cours)/len(cours) + (sum(compo)/len(compo))*2) / 3
             elif compo: moy = sum(compo)/len(compo)
             else: moy = sum(cours)/len(cours) if cours else 0
         total += moy; nb += 1; lignes += f"<tr><td>{m}</td><td>{round(moy,2)} / {sur}</td></tr>"
     moy_gen = round(total / nb, 2) if nb else 0; c.close()
-    return render_template_string(S + f"<div class=b><h2 style='text-align:center'>BULLETIN DE NOTES</h2><h3 style='text-align:center'>{ec['nom'] if ec else ''}</h3><p><b>Eleve :</b> {el['nom']} &nbsp; <b>Classe :</b> {el['classe']}</p><table border=1 width=100% cellpadding=8><tr><th>Matiere</th><th>Moyenne</th></tr>{lignes}</table><h3>Moyenne Generale : {moy_gen} / {sur}</h3><button onclick='window.print()' style='background:#2e7d32'>⬇️ TELECHARGER LE BULLETIN</button><br><a href=/dash/{el['ecole']}>Retour</a></div>")
+    return render_template_string(S + f"<div class=b><h2 style='text-align:center'>BULLETIN DE NOTES</h2><h3 style='text-align:center'>{ec['nom'] if ec else ''}</h3><p><b>Eleve :</b> {el['nom']} {el['prenom']} &nbsp; <b>Matricule :</b> {safe(el,'matricule','-')} &nbsp; <b>Classe :</b> {el['classe']}</p><table border=1 width=100% cellpadding=8><tr><th>Matiere</th><th>Moyenne</th></tr>{lignes}</table><h3>Moyenne Generale : {moy_gen} / {sur}</h3><button onclick='window.print()' style='background:#2e7d32'>⬇️ TELECHARGER LE BULLETIN</button><br><a href=/dash/{el['ecole']}>Retour</a></div>")
 @app.route("/bulletins/<int:eid>")
 def bulletins_par_classe(eid):
     role = request.args.get("role", "pdg"); classe = request.args.get("classe", "")
@@ -418,8 +427,45 @@ def bulletins_par_classe(eid):
     h += f"</select><input type=hidden name=role value={role}></form>"
     if classe:
         h += f"<h3 class=classe>📚 {classe} - {len(eleves)} eleves</h3>"
-        for el in eleves: h += f"<p>{el['nom']} {el['prenom']} - <a href=/bulletin/{el['id']}>Voir Bulletin</a></p>"
+        h += f"<a href='/imprimer-bulletins/{eid}?role={role}&classe={classe}'><button style='background:#2e7d32'>⬇️ TELECHARGER TOUS LES BULLETINS DE {classe} EN UN COUP</button></a>"
+        for el in eleves: h += f"<p>{el['nom']} {el['prenom']} - Matricule : {safe(el,'matricule','-')} - <a href=/bulletin/{el['id']}>Voir Bulletin</a></p>"
     h += f"<a href=/dash/{eid}?role={role}>Retour</a></div>"; return render_template_string(S + h)
+@app.route("/imprimer-bulletins/<int:eid>")
+def imprimer_bulletins(eid):
+    role = request.args.get("role", "pdg"); classe = request.args.get("classe", "")
+    c = db(); ec = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone()
+    eleves = c.execute("SELECT * FROM eleves WHERE ecole=? AND classe=?", (eid, classe)).fetchall() if classe else []
+    sur = sur_quoi(classe)
+    html = f"<meta name='viewport' content='width=device-width, initial-scale=1'><style>body{{font-family:Arial;padding:10px}}table{{width:100%;border-collapse:collapse}}td,th{{border:1px solid #000;padding:8px}}.page{{page-break-after:always; border:1px solid #ccc; padding:15px; margin-bottom:20px}}@media print{{.no-print{{display:none}}}}</style><div class='no-print' style='text-align:center'><button onclick='window.print()' style='padding:18px; background:#2e7d32; color:white; border:none; border-radius:12px; font-size:19px; font-weight:bold; width:100%'>⬇️ TELECHARGER TOUS LES BULLETINS - {classe}</button><p>Quand ça s'ouvre, choisis 'Enregistrer en PDF'</p><a href='/bulletins/{eid}?role={role}&classe={classe}'>Retour</a></div>"
+    if not eleves: html += "<p>Pas d'eleve dans cette classe.</p>"
+    for el in eleves:
+        notes = c.execute("SELECT * FROM notes WHERE eleve=?", (el["id"],)).fetchall()
+        mats = {}
+        for n in notes: mats.setdefault(n["matiere"], []).append(n)
+        lignes = ""; total = 0; nb = 0
+        for m, ns in mats.items():
+            if est_primaire(el["classe"]): moy = sum([x["note"] for x in ns]) / len(ns)
+            else:
+                cours = [x["note"] for x in ns if (safe(x,"type_note","cours"))=="cours"]; compo = [x["note"] for x in ns if (safe(x,"type_note",""))=="composition"]
+                if cours and compo: moy = (sum(cours)/len(cours) + (sum(compo)/len(compo))*2) / 3
+                elif compo: moy = sum(compo)/len(compo)
+                else: moy = sum(cours)/len(cours) if cours else 0
+            total += moy; nb += 1; lignes += f"<tr><td>{m}</td><td>{round(moy,2)} / {sur}</td></tr>"
+        moy_gen = round(total / nb, 2) if nb else 0
+        html += f"<div class='page'><h2 style='text-align:center'>BULLETIN DE NOTES</h2><h3 style='text-align:center'>{ec['nom'] if ec else ''}</h3><p><b>Eleve :</b> {el['nom']} {el['prenom']} &nbsp; <b>Matricule :</b> {safe(el,'matricule','-')} &nbsp; <b>Classe :</b> {el['classe']}</p><table><tr><th>Matiere</th><th>Moyenne</th></tr>{lignes}</table><h3>Moyenne Generale : {moy_gen} / {sur}</h3><br><p>Signature Directeur : .................... &nbsp;&nbsp; Signature Parent : ....................</p></div>"
+    c.close()
+    return html
+@app.route("/imprimer-liste/<int:eid>")
+def imprimer_liste(eid):
+    role = request.args.get("role", "pdg"); classe = request.args.get("classe", "")
+    c = db(); ec = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone()
+    eleves = c.execute("SELECT * FROM eleves WHERE ecole=? AND classe=?", (eid, classe)).fetchall() if classe else []
+    html = f"<meta name='viewport' content='width=device-width, initial-scale=1'><style>body{{font-family:Arial;padding:12px}}table{{width:100%;border-collapse:collapse}}td,th{{border:1px solid #000;padding:10px;font-size:18px}}@media print{{.no-print{{display:none}}}}</style><div class='no-print' style='text-align:center'><button onclick='window.print()' style='padding:18px; background:#1976d2; color:white; border:none; border-radius:12px; font-size:19px; font-weight:bold; width:100%'>⬇️ TELECHARGER LA LISTE - {classe}</button><p>Quand ça s'ouvre, choisis 'Enregistrer en PDF'</p><a href='/eleves/{eid}?role={role}&classe={classe}'>Retour</a></div><h2 style='text-align:center'>LISTE DES ELEVES</h2><h3 style='text-align:center'>{ec['nom'] if ec else ''} - Classe : {classe}</h3><p>Nombre d'eleves : <b>{len(eleves)}</b></p><table><tr><th>N°</th><th>Matricule</th><th>Nom</th><th>Prenom</th><th>Parent</th><th>Telephone</th><th>Paye / Total</th></tr>"
+    for i, el in enumerate(eleves, start=1):
+        html += f"<tr><td>{i}</td><td>{safe(el,'matricule','-')}</td><td>{el['nom']}</td><td>{el['prenom']}</td><td>{el['parent']}</td><td>{el['tel']}</td><td>{el['paye']} / {el['total']} GNF</td></tr>"
+    html += "</table><br><p>Signature Directeur : ....................</p>"
+    c.close()
+    return html
 @app.route("/recus/<int:eid>")
 def recus2(eid):
     role = request.args.get("role", "pdg"); classe_filtre = request.args.get("classe", "")
@@ -432,7 +478,7 @@ def recus2(eid):
     for r in rows: groupes.setdefault(r["classe"] or "Sans classe", []).append(r)
     for cl in sorted(groupes.keys()):
         html += f"<h3 class=classe>📚 {cl} - {len(groupes[cl])} recus</h3>"
-        for r in groupes[cl]: html += f"<div style='border:1px solid #ccc; padding:10px; margin:10px; border-radius:10px'>Recu - {r['nom']} {r['prenom']} - {r['classe']} - Paye: {r['paye']} GNF / {r['total']} GNF</div>"
+        for r in groupes[cl]: html += f"<div style='border:1px solid #ccc; padding:10px; margin:10px; border-radius:10px'>Recu - {r['nom']} {r['prenom']} - Matricule : {safe(r,'matricule','-')} - {r['classe']} - Paye: {r['paye']} GNF / {r['total']} GNF</div>"
     html += f"<br><a href='/dash/{eid}?role={role}'>Retour</a></div>"; return render_template_string(S + html)
 @app.route("/retards/<int:eid>")
 def retards2(eid):
@@ -443,7 +489,7 @@ def retards2(eid):
         if reste > 0: groupes.setdefault(e["classe"] or "Sans classe", []).append((e, reste))
     for cl in sorted(groupes.keys()):
         html += f"<h3 class=classe>📚 {cl}</h3>"
-        for e, reste in groupes[cl]: html += f"<div style='border:1px solid orange; padding:10px; margin:10px; border-radius:10px'>{e['nom']} {e['prenom']} - {e['classe']} - Reste: {reste} GNF</div>"
+        for e, reste in groupes[cl]: html += f"<div style='border:1px solid orange; padding:10px; margin:10px; border-radius:10px'>{e['nom']} {e['prenom']} - Matricule : {safe(e,'matricule','-')} - {e['classe']} - Reste: {reste} GNF</div>"
     html += f"<br><a href='/dash/{eid}?role={role}'>Retour</a></div>"; return render_template_string(S + html)
 @app.route("/statistiques/<int:eid>")
 def statistiques2(eid):
