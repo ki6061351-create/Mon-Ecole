@@ -1,4 +1,4 @@
-import os, random
+import os, random, base64
 from flask import Flask, request, redirect, render_template_string
 import sqlite3
 from datetime import date
@@ -8,7 +8,7 @@ def db():
     c = sqlite3.connect("ecole.db"); c.row_factory = sqlite3.Row; return c
 def init():
     c = db()
-    c.execute("CREATE TABLE IF NOT EXISTS ecoles(id INTEGER PRIMARY KEY, nom TEXT, directeur TEXT, tel TEXT, ville TEXT, mdp TEXT, type_ecole TEXT DEFAULT 'Mixte', email TEXT DEFAULT '')")
+    c.execute("CREATE TABLE IF NOT EXISTS ecoles(id INTEGER PRIMARY KEY, nom TEXT, directeur TEXT, tel TEXT, ville TEXT, mdp TEXT, type_ecole TEXT DEFAULT 'Mixte', email TEXT DEFAULT '', logo TEXT DEFAULT '', ire TEXT DEFAULT '', dsee TEXT DEFAULT '')")
     c.execute("CREATE TABLE IF NOT EXISTS eleves(id INTEGER PRIMARY KEY, ecole INTEGER, nom TEXT, prenom TEXT, classe TEXT, parent TEXT, tel TEXT, total INTEGER, paye INTEGER, matricule TEXT DEFAULT '')")
     c.execute("CREATE TABLE IF NOT EXISTS profs(id INTEGER PRIMARY KEY, ecole INTEGER, nom TEXT, prenom TEXT, matiere TEXT, tel TEXT, classe TEXT, cycle TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY, ecole INTEGER, eleve INTEGER, matiere TEXT, note REAL, type_note TEXT DEFAULT 'cours')")
@@ -16,7 +16,7 @@ def init():
     c.execute("CREATE TABLE IF NOT EXISTS paiements(id INTEGER PRIMARY KEY, ecole INTEGER, eleve INTEGER, montant INTEGER, date TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS paiements_mois(id INTEGER PRIMARY KEY, ecole INTEGER, eleve INTEGER, mois TEXT, montant INTEGER, date TEXT)")
     c.execute("CREATE TABLE IF NOT EXISTS demandes_paiement(id INTEGER PRIMARY KEY, ecole INTEGER, nom_ecole TEXT, montant INTEGER, code TEXT, tel_envoyeur TEXT, statut TEXT, date TEXT)")
-    for sql in ["ALTER TABLE eleves ADD COLUMN matricule TEXT DEFAULT ''", "ALTER TABLE ecoles ADD COLUMN type_ecole TEXT DEFAULT 'Mixte'", "ALTER TABLE ecoles ADD COLUMN email TEXT DEFAULT ''", "ALTER TABLE notes ADD COLUMN type_note TEXT DEFAULT 'cours'", "ALTER TABLE users ADD COLUMN prof_classe TEXT DEFAULT ''", "ALTER TABLE users ADD COLUMN prof_matiere TEXT DEFAULT ''", "ALTER TABLE users ADD COLUMN prof_cycle TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN prenom TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN cycle TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN tel TEXT DEFAULT ''"]:
+    for sql in ["ALTER TABLE eleves ADD COLUMN matricule TEXT DEFAULT ''", "ALTER TABLE ecoles ADD COLUMN type_ecole TEXT DEFAULT 'Mixte'", "ALTER TABLE ecoles ADD COLUMN email TEXT DEFAULT ''", "ALTER TABLE ecoles ADD COLUMN logo TEXT DEFAULT ''", "ALTER TABLE ecoles ADD COLUMN ire TEXT DEFAULT ''", "ALTER TABLE ecoles ADD COLUMN dsee TEXT DEFAULT ''", "ALTER TABLE notes ADD COLUMN type_note TEXT DEFAULT 'cours'", "ALTER TABLE users ADD COLUMN prof_classe TEXT DEFAULT ''", "ALTER TABLE users ADD COLUMN prof_matiere TEXT DEFAULT ''", "ALTER TABLE users ADD COLUMN prof_cycle TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN prenom TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN cycle TEXT DEFAULT ''", "ALTER TABLE profs ADD COLUMN tel TEXT DEFAULT ''"]:
         try: c.execute(sql)
         except: pass
     c.commit(); c.close()
@@ -38,6 +38,22 @@ def safe(row, key, default=""):
         if key in row.keys(): return row[key] if row[key] is not None else default
         return default
     except: return default
+def logo_data_url():
+    f = request.files.get("logo_file")
+    if f and f.filename:
+        try:
+            data = f.read()
+            if len(data) > 500000: data = data[:500000]
+            ext = "jpeg"
+            if ".png" in f.filename.lower(): ext = "png"
+            elif ".webp" in f.filename.lower(): ext = "webp"
+            return f"data:image/{ext};base64," + base64.b64encode(data).decode()
+        except: return ""
+    return ""
+def logo_html(ec, size=80):
+    if ec and safe(ec,'logo',''):
+        return f"<img src='{safe(ec,'logo','')}' style='width:{size}px;height:{size}px;object-fit:contain;border-radius:10px;'>"
+    return ""
 PRIMAIRE = ["Petite Section","Moyenne Section","Grande Section","1ere Annee","2eme Annee","3eme Annee","4eme Annee","5eme Annee","6eme Annee"]
 COLLEGE_LYCEE = ["7eme","8eme","9eme","10eme","11eme","12eme","Terminale"]
 CLASSES = PRIMAIRE + COLLEGE_LYCEE
@@ -54,23 +70,48 @@ def classes_pour_ecole(e):
     return CLASSES
 def est_primaire(classe): return classe_base(classe) in PRIMAIRE
 def sur_quoi(classe): return "10" if est_primaire(classe) else "20"
-def moyenne_eleve(c, eleve_id, classe):
+def coef_matiere(m):
+    m2 = (m or "").lower()
+    if m2 in ["maths","math","dictee","dictée"]: return 2
+    return 1
+def mention(moy):
+    if moy >= 16: return "Excellent"
+    if moy >= 14: return "Tres Bien"
+    if moy >= 12: return "Bien"
+    if moy >= 10: return "Assez Bien"
+    if moy >= 8: return "Passable"
+    return "Insuffisant"
+def calcul_bulletin(c, eleve_id, classe):
     notes = c.execute("SELECT * FROM notes WHERE eleve=?", (eleve_id,)).fetchall()
-    if not notes: return 0
     mats = {}
     for n in notes: mats.setdefault(n["matiere"], []).append(n)
-    total = 0; nb = 0
+    lignes = []; total_coef = 0; total_cours = 0; total_compo = 0; total_moy = 0
     for m, ns in mats.items():
-        if est_primaire(classe): moy = sum([x["note"] for x in ns]) / len(ns)
-        else:
-            cours = [x["note"] for x in ns if (safe(x,"type_note","cours")) == "cours"]
-            compo = [x["note"] for x in ns if (safe(x,"type_note","")) == "composition"]
-            if cours and compo: moy = (sum(cours)/len(cours) + (sum(compo)/len(compo))*2) / 3
-            elif compo: moy = sum(compo)/len(compo)
-            elif cours: moy = sum(cours)/len(cours)
-            else: moy = sum([x["note"] for x in ns])/len(ns)
-        total += moy; nb += 1
-    return round(total/nb, 2) if nb else 0
+        cours = [x["note"] for x in ns if (safe(x,"type_note","cours"))=="cours"]
+        compo = [x["note"] for x in ns if (safe(x,"type_note",""))=="composition"]
+        mc = round(sum(cours)/len(cours),2) if cours else 0
+        mp = round(sum(compo)/len(compo),2) if compo else 0
+        if cours and compo: moy = round((mc+mp)/2,2)
+        elif cours: moy = mc
+        else: moy = mp
+        coef = coef_matiere(m)
+        total_coef += coef; total_cours += mc; total_compo += mp; total_moy += moy*coef
+        lignes.append((m, coef, mc, mp, moy))
+    moy_gen = round(total_moy/total_coef,2) if total_coef else 0
+    return lignes, total_coef, total_cours, total_compo, total_moy, moy_gen
+def moyenne_eleve(c, eleve_id, classe):
+    _,_,_,_,_,mg = calcul_bulletin(c, eleve_id, classe)
+    return mg
+def rang_eleve(c, ecole_id, eleve_id, classe):
+    eleves = c.execute("SELECT * FROM eleves WHERE ecole=? AND classe=?", (ecole_id, classe)).fetchall()
+    scores = []
+    for el in eleves:
+        _,_,_,_,_,mg = calcul_bulletin(c, el["id"], el["classe"])
+        scores.append((el["id"], mg))
+    scores.sort(key=lambda x: x[1], reverse=True)
+    for i,(eid2,_) in enumerate(scores, start=1):
+        if eid2 == eleve_id: return i, len(scores)
+    return 0, len(scores)
 @app.errorhandler(404)
 def page_introuvable(e): return redirect("/")
 @app.route("/")
@@ -79,13 +120,25 @@ def home():
 @app.route("/inscrire-ecole", methods=["GET","POST"])
 def inscrire_ecole():
     if request.method == "POST":
-        c = db(); cur = c.execute("INSERT INTO ecoles(nom,directeur,tel,ville,mdp,type_ecole,email) VALUES(?,?,?,?,?,?,?)", (request.form.get("nom") or "", request.form.get("directeur") or "", request.form.get("tel") or "", request.form.get("ville") or "", request.form.get("mdp") or "1234", request.form.get("type_ecole") or "Mixte", request.form.get("email") or "")); eid = cur.lastrowid; c.commit(); c.close(); return redirect("/connexion/" + str(eid))
-    return render_template_string(S + "<div class=b><h2>Creer mon ecole</h2><form method=POST><input name=nom placeholder='Nom de ecole' required><input name=directeur placeholder='Nom directeur' required><input name=tel placeholder='Telephone' required><input name=ville placeholder='Ville'><input name=email placeholder='Adresse e-mail de ecole (ex: ecole@gmail.com)'><label><b>Type d'ecole :</b></label><select name=type_ecole><option value='Primaire'>🧒 Primaire seulement (Maternelle - 6eme Annee)</option><option value='College-Lycee'>🎓 College / Lycee seulement (7eme - Terminale)</option><option value='Mixte' selected>🏫 Mixte - Primaire + College / Lycee</option></select><input type=password name=mdp placeholder='Mot de passe (ex: 1234)' required><button>CREER MON ECOLE</button></form><a href=/>Retour</a></div>")
+        logo = logo_data_url()
+        c = db(); cur = c.execute("INSERT INTO ecoles(nom,directeur,tel,ville,mdp,type_ecole,email,logo,ire,dsee) VALUES(?,?,?,?,?,?,?,?,?,?)", (request.form.get("nom") or "", request.form.get("directeur") or "", request.form.get("tel") or "", request.form.get("ville") or "", request.form.get("mdp") or "1234", request.form.get("type_ecole") or "Mixte", request.form.get("email") or "", logo, request.form.get("ire") or "", request.form.get("dsee") or "")); eid = cur.lastrowid; c.commit(); c.close(); return redirect("/connexion/" + str(eid))
+    return render_template_string(S + "<div class=b><h2>Creer mon ecole</h2><form method=POST enctype='multipart/form-data'><input name=nom placeholder='Nom de ecole' required><input name=directeur placeholder='Nom directeur' required><input name=tel placeholder='Telephone' required><input name=ville placeholder='Ville'><input name=email placeholder='Adresse e-mail de ecole'><label><b>🖼️ Logo de ecole - Choisis une image dans ta galerie :</b></label><input type=file name=logo_file accept='image/*'><p style='color:grey; font-size:15px'>Clique sur Choisir un fichier, prends le logo dans ta galerie. Pas de lien, c est l image elle-meme.</p><input name=ire placeholder='IRE / DPE - Ex: BOKE'><input name=dsee placeholder='DSEE - Ex: KOLABOUI'><label><b>Type d'ecole :</b></label><select name=type_ecole><option value='Primaire'>🧒 Primaire seulement (Maternelle - 6eme Annee)</option><option value='College-Lycee'>🎓 College / Lycee seulement (7eme - Terminale)</option><option value='Mixte' selected>🏫 Mixte - Primaire + College / Lycee</option></select><input type=password name=mdp placeholder='Mot de passe (ex: 1234)' required><button>CREER MON ECOLE</button></form><a href=/>Retour</a></div>")
+@app.route("/changer-logo/<int:eid>", methods=["GET","POST"])
+def changer_logo(eid):
+    c = db(); e = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone()
+    if not e: c.close(); return redirect("/liste")
+    if request.method == "POST":
+        logo = logo_data_url()
+        if logo: c.execute("UPDATE ecoles SET logo=? WHERE id=?", (logo, eid)); c.commit()
+        c.close(); return redirect(f"/dash/{eid}?role=pdg")
+    c.close()
+    return render_template_string(S + f"<div class=b><h2>🖼️ Changer le logo - {e['nom']}</h2><p>Logo actuel :</p>{logo_html(e, 100)}<form method=POST enctype='multipart/form-data'><label><b>Choisis la nouvelle image du logo dans ta galerie :</b></label><input type=file name=logo_file accept='image/*' required><button>CHANGER LE LOGO</button></form><a href=/dash/{eid}?role=pdg>Retour</a></div>")
 @app.route("/liste")
 def liste():
     c = db(); rows = c.execute("SELECT * FROM ecoles").fetchall(); c.close()
     h = "<div class=b><h2>Mes Ecoles</h2>"
-    for r in rows: h += f"<p><b>{r['nom']}</b> - {safe(r,'type_ecole','')}</p><a class=btn href=/connexion/{r['id']}>ENTRER</a><a class=btn style='background:#e53935' href=/supprimer_ecole/{r['id']}>SUPPRIMER</a><hr>"
+    for r in rows:
+        h += f"<p>{logo_html(r, 60)} <b>{r['nom']}</b> - {safe(r,'type_ecole','')}</p><a class=btn href=/connexion/{r['id']}>ENTRER</a><a class=btn style='background:#e53935' href=/supprimer_ecole/{r['id']}>SUPPRIMER</a><hr>"
     h += "<a class=btn style='background:#2e7d32' href=/inscrire-ecole>CREER UNE NOUVELLE ECOLE</a><a href=/>Retour</a></div>"
     return render_template_string(S + h)
 @app.route("/logout")
@@ -98,7 +151,8 @@ def connexion(eid):
     if request.method == "POST":
         if (request.form.get("mdp") or "") == (e["mdp"] or "1234"): c.close(); return redirect(f"/choisir-role/{eid}")
         else: msg = "<p style='color:red'>Mot de passe faux !</p>"
-    c.close(); return render_template_string(S + f"<div class=b><h2>{e['nom']}</h2>{msg}<form method=POST><input type=password name=mdp placeholder='Mot de passe' required><button>ENTRER</button></form><a href=/oublie-mdp-ecole/{eid}>Mot de passe oublie ?</a><br><br><a href=/liste>Retour</a></div>")
+    lh = logo_html(e, 90)
+    c.close(); return render_template_string(S + f"<div class=b><h2>{lh}<br>{e['nom']}</h2>{msg}<form method=POST><input type=password name=mdp placeholder='Mot de passe' required><button>ENTRER</button></form><a href=/oublie-mdp-ecole/{eid}>Mot de passe oublie ?</a><br><br><a href=/liste>Retour</a></div>")
 @app.route("/oublie-mdp-ecole/<int:eid>", methods=["GET","POST"])
 def oublie_mdp_ecole(eid):
     c = db(); e = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone()
@@ -139,7 +193,8 @@ def parametres(eid, role):
 def choisir_role(eid):
     c = db(); e = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone(); c.close()
     if not e: return redirect("/liste")
-    return f"<meta name='viewport' content='width=device-width, initial-scale=1'><div style='text-align:center; padding:20px; font-family:Arial; max-width:500px; margin:auto'><h1 style='color:#1a237e; font-size:34px'>🎓 KABA EDU</h1><h2>{e['nom']}</h2><p style='font-size:19px'>Qui es-tu ?</p><br><a href='/login-role/{eid}/directeur'><button style='padding:20px; width:100%; background:#1976d2; color:white; border:none; border-radius:14px; font-size:20px; font-weight:bold; margin:10px 0'>👨‍🏫 DIRECTEUR</button></a><a href='/login-role/{eid}/comptable'><button style='padding:20px; width:100%; background:#2e7d32; color:white; border:none; border-radius:14px; font-size:20px; font-weight:bold; margin:10px 0'>🧮 COMPTABLE</button></a><a href='/login-role/{eid}/prof'><button style='padding:20px; width:100%; background:#7b1fa2; color:white; border:none; border-radius:14px; font-size:20px; font-weight:bold; margin:10px 0'>📚 PROFESSEUR</button></a><a href='/login-role/{eid}/pdg'><button style='padding:20px; width:100%; background:#ef6c00; color:white; border:none; border-radius:14px; font-size:20px; font-weight:bold; margin:10px 0'>💼 PDG / FONDATEUR</button></a><br><a href='/liste'>Retour</a></div>"
+    lh = logo_html(e, 80)
+    return f"<meta name='viewport' content='width=device-width, initial-scale=1'><div style='text-align:center; padding:20px; font-family:Arial; max-width:500px; margin:auto'><h1 style='color:#1a237e; font-size:34px'>🎓 KABA EDU</h1>{lh}<h2>{e['nom']}</h2><p style='font-size:19px'>Qui es-tu ?</p><br><a href='/login-role/{eid}/directeur'><button style='padding:20px; width:100%; background:#1976d2; color:white; border:none; border-radius:14px; font-size:20px; font-weight:bold; margin:10px 0'>👨‍🏫 DIRECTEUR</button></a><a href='/login-role/{eid}/comptable'><button style='padding:20px; width:100%; background:#2e7d32; color:white; border:none; border-radius:14px; font-size:20px; font-weight:bold; margin:10px 0'>🧮 COMPTABLE</button></a><a href='/login-role/{eid}/prof'><button style='padding:20px; width:100%; background:#7b1fa2; color:white; border:none; border-radius:14px; font-size:20px; font-weight:bold; margin:10px 0'>📚 PROFESSEUR</button></a><a href='/login-role/{eid}/pdg'><button style='padding:20px; width:100%; background:#ef6c00; color:white; border:none; border-radius:14px; font-size:20px; font-weight:bold; margin:10px 0'>💼 PDG / FONDATEUR</button></a><br><a href='/liste'>Retour</a></div>"
 @app.route("/login-role/<int:eid>/<role>", methods=["GET","POST"])
 def login_role(eid, role):
     c = db(); e = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone()
@@ -295,14 +350,15 @@ def dash(eid):
     retards = c.execute("SELECT COUNT(*) FROM eleves WHERE ecole=? AND (total - paye) > 0", (eid,)).fetchone()[0]
     c.close()
     type_ecole = safe(e,"type_ecole","Mixte")
+    lh = logo_html(e, 90)
     top_btns = ""
     if role in ["pdg","comptable"]: top_btns += f"<a href='/eleve/{eid}?role={role}'><button style='padding:18px; width:100%; background:#2e7d32; color:white; border:none; border-radius:14px; font-size:19px; font-weight:bold; margin:8px 0'>+ INSCRIRE UN ELEVE</button></a>"
     if role in ["pdg","directeur"]: top_btns += f"<a href='/profs/{eid}?role={role}'><button style='padding:18px; width:100%; background:#1976d2; color:white; border:none; border-radius:14px; font-size:19px; font-weight:bold; margin:8px 0'>+ INSCRIRE UN PROF</button></a>"
     dir_html = f"<div class='section' style='background:#e3f2fd'><h3>1 - DIRECTEUR</h3><p>Type : {type_ecole}</p><a href='/eleves/{eid}?role={role}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px'>Voir Eleves par Classe</button></a><a href='/profs/{eid}?role={role}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px'>Voir Profs par Classe</button></a><a href='/resultats/{eid}?role={role}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px'>Resultats</button></a><a href='/classement/{eid}?role={role}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:#7b1fa2; color:white'>🏆 Classement 1er, 2eme...</button></a><a href='/bulletins/{eid}?role={role}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px'>Bulletins par Classe</button></a></div>" if role in ["pdg","directeur"] else ""
     compt_html = f"<div class='section' style='background:#e8f5e9'><h3>2 - COMPTABLE</h3><a href='/paiements/{eid}?role={role}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:#2e7d32; color:white'>Gerer Paiements - Par Classe / Par Mois Oct-Juin</button></a><a href='/recus/{eid}?role={role}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px'>Recus par Classe</button></a><a href='/retards/{eid}?role={role}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px'>Retards ({retards})</button></a><a href='/eleve/{eid}?role={role}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px'>+ Inscrire un eleve</button></a></div>" if role in ["pdg","comptable"] else ""
-    pdg_html = f"<div class='section' style='background:#fff3e0'><h3>3 - PDG / FONDATEUR</h3><a href='/inscrire-directeur/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:#ef6c00; color:white'>+ Inscrire un Directeur</button></a><a href='/inscrire-comptable/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:#ef6c00; color:white'>+ Inscrire un Comptable</button></a><a href='/inscrire-prof/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:#7b1fa2; color:white'>+ Inscrire un Professeur</button></a><a href='/utilisateurs/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:#333; color:white'>👥 Utilisateurs - Reinitialiser Mot de Passe</button></a><a href='/demandes-paiement/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:red; color:white'>💰 Demandes de Paiement - VALIDER</button></a><a href='/abonnement/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px'>Voir Abonnement</button></a><a href='/statistiques/{eid}?role=pdg'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px'>Statistiques</button></a></div>" if role == "pdg" else ""
+    pdg_html = f"<div class='section' style='background:#fff3e0'><h3>3 - PDG / FONDATEUR</h3><a href='/changer-logo/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:#009688; color:white'>🖼️ Changer le Logo de l'ecole - Image</button></a><a href='/inscrire-directeur/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:#ef6c00; color:white'>+ Inscrire un Directeur</button></a><a href='/inscrire-comptable/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:#ef6c00; color:white'>+ Inscrire un Comptable</button></a><a href='/inscrire-prof/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:#7b1fa2; color:white'>+ Inscrire un Professeur</button></a><a href='/utilisateurs/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:#333; color:white'>👥 Utilisateurs - Reinitialiser Mot de Passe</button></a><a href='/demandes-paiement/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px; background:red; color:white'>💰 Demandes de Paiement - VALIDER</button></a><a href='/abonnement/{eid}'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px'>Voir Abonnement</button></a><a href='/statistiques/{eid}?role=pdg'><button style='width:100%; padding:16px; margin:8px 0; font-size:18px'>Statistiques</button></a></div>" if role == "pdg" else ""
     parametres_btn = f"<a href='/parametres/{eid}/{role}'><button style='background:#333'>⚙️ Parametres - Changer mon mot de passe</button></a>"
-    return f"<meta name='viewport' content='width=device-width, initial-scale=1'><div style='text-align:center; padding:15px; font-family:Arial; max-width:500px; margin:auto'><h1 style='color:#1a237e; font-size:32px'>🎓 KABA EDU</h1><h2 style='font-size:24px'>{e['nom']}</h2><p style='font-size:19px'>Bienvenue - Role : {role.upper()} - {type_ecole}</p><div style='display:flex; gap:10px'><div style='background:#e3f2fd; padding:15px; border-radius:15px; flex:1'><h2>{nb_e}</h2><p>Eleves</p></div><div style='background:#fff3e0; padding:15px; border-radius:15px; flex:1'><h2>{nb_p}</h2><p>Profs</p></div><div style='background:#e8f5e9; padding:15px; border-radius:15px; flex:1'><h2>{total} GNF</h2><p>Recettes</p></div></div><br>{top_btns}{dir_html}{compt_html}{pdg_html}{parametres_btn}<a href='/choisir-role/{eid}'><button style='background:#666'>Changer de Role</button></a><a href='/logout'><button style='background:red'>Deconnexion</button></a></div>"
+    return f"<meta name='viewport' content='width=device-width, initial-scale=1'><div style='text-align:center; padding:15px; font-family:Arial; max-width:500px; margin:auto'><h1 style='color:#1a237e; font-size:32px'>🎓 KABA EDU</h1>{lh}<h2 style='font-size:24px'>{e['nom']}</h2><p style='font-size:19px'>Bienvenue - Role : {role.upper()} - {type_ecole}</p><div style='display:flex; gap:10px'><div style='background:#e3f2fd; padding:15px; border-radius:15px; flex:1'><h2>{nb_e}</h2><p>Eleves</p></div><div style='background:#fff3e0; padding:15px; border-radius:15px; flex:1'><h2>{nb_p}</h2><p>Profs</p></div><div style='background:#e8f5e9; padding:15px; border-radius:15px; flex:1'><h2>{total} GNF</h2><p>Recettes</p></div></div><br>{top_btns}{dir_html}{compt_html}{pdg_html}{parametres_btn}<a href='/choisir-role/{eid}'><button style='background:#666'>Changer de Role</button></a><a href='/logout'><button style='background:red'>Deconnexion</button></a></div>"
 @app.route("/eleves/<int:eid>")
 def eleves_liste(eid):
     role = request.args.get("role", "pdg"); classe_filtre = request.args.get("classe", "")
@@ -313,7 +369,7 @@ def eleves_liste(eid):
     groupes = {}
     for r in rows: groupes.setdefault(r["classe"] or "Sans classe", []).append(r)
     classes = classes_pour_ecole(ec)
-    h = f"<div class=b><h2>Eleves par Classe - {ec['nom'] if ec else ''}</h2><p>Choisis une classe :</p><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Toutes les classes</option>"
+    h = f"<div class=b><div style='text-align:center'>{logo_html(ec, 80)}<h2>Eleves par Classe - {ec['nom'] if ec else ''}</h2></div><p>Choisis une classe :</p><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Toutes les classes</option>"
     for cl in classes:
         sel = "selected" if cl == classe_filtre else ""; h += f"<option {sel}>{cl}</option>"
     h += f"</select><input type=hidden name=role value={role}></form>"
@@ -340,7 +396,7 @@ def classement(eid):
     resultats.sort(key=lambda x: x[1], reverse=True)
     c.close()
     classes = classes_pour_ecole(ec)
-    h = f"<div class=b><h2>🏆 Classement par Classe</h2><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>-- Choisir une classe --</option>"
+    h = f"<div class=b><div style='text-align:center'>{logo_html(ec, 90)}<h2>🏆 Classement par Classe</h2><h3>{ec['nom'] if ec else ''}</h3><p>IRE : {safe(ec,'ire','-')} / DSEE : {safe(ec,'dsee','-')} / TEL : {ec['tel'] if ec else ''}</p></div><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>-- Choisir une classe --</option>"
     for cl in classes:
         sel = "selected" if cl == classe else ""; h += f"<option {sel}>{cl}</option>"
     h += f"</select><input type=hidden name=role value={role}></form>"
@@ -351,7 +407,7 @@ def classement(eid):
         for i, (el, moy) in enumerate(resultats, start=1):
             medaille = "🥇" if i==1 else "🥈" if i==2 else "🥉" if i==3 else f"{i}eme"
             h += f"<p><b>{medaille} - {el['nom']} {el['prenom']}</b> - Matricule : {safe(el,'matricule','-')} - {moy} / {sur}</p>"
-        h += "<button onclick='window.print()' style='background:#2e7d32'>⬇️ TELECHARGER LE RESULTAT</button><p style='color:grey; font-size:14px'>Quand tu cliques, choisis 'Enregistrer en PDF' - ca se telecharge dans ton telephone.</p>"
+        h += "<button onclick='window.print()' style='background:#2e7d32'>⬇️ TELECHARGER LA FEUILLE DES RESULTATS AVEC LOGO</button><p style='color:grey; font-size:14px'>Quand tu cliques, choisis 'Enregistrer en PDF' - ca se telecharge dans ton telephone.</p>"
     h += f"<a href=/dash/{eid}?role={role}>Retour</a></div>"; return render_template_string(S + h)
 @app.route("/paiements/<int:eid>", methods=["GET","POST"])
 def paiements(eid):
@@ -371,7 +427,7 @@ def paiements(eid):
     classes_dispo = classes_pour_ecole(ec0)
     opts_mois = "".join([f"<option>{m}</option>" for m in MOIS_ANNEE])
     opt = "".join([f"<option value={r['id']}>{r['nom']} {r['prenom']} - {safe(r,'matricule','')} - {r['classe']}</option>" for r in rows])
-    h_classes = f"<div class=b><h2>💰 Gerer Paiements - Choisis d'abord une Classe</h2><p>Annee scolaire : <b>Octobre a Juin</b></p><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>-- Toutes les classes --</option>"
+    h_classes = f"<div class=b><div style='text-align:center'>{logo_html(ec0, 80)}<h2>💰 Gerer Paiements - Choisis d'abord une Classe</h2><h3>{ec0['nom'] if ec0 else ''}</h3></div><p>Annee scolaire : <b>Octobre a Juin</b></p><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>-- Toutes les classes --</option>"
     for cl in classes_dispo:
         sel = "selected" if cl == classe_filtre else ""; h_classes += f"<option {sel}>{cl}</option>"
     h_classes += f"</select><input type=hidden name=role value={role}></form>"
@@ -408,7 +464,7 @@ def eleve(eid):
 def profs(eid):
     role = request.args.get("role", "pdg"); c = db(); ec = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone()
     profs_list = c.execute("SELECT * FROM profs WHERE ecole=?", (eid,)).fetchall(); c.close()
-    h = f"<div class=b><h2>Professeurs par Classe - {ec['nom'] if ec else ''}</h2><a class=btn href=/inscrire-prof/{eid}>+ INSCRIRE UN PROF</a>"
+    h = f"<div class=b><div style='text-align:center'>{logo_html(ec, 80)}<h2>Professeurs par Classe - {ec['nom'] if ec else ''}</h2></div><a class=btn href=/inscrire-prof/{eid}>+ INSCRIRE UN PROF</a>"
     groupes = {}
     for p in profs_list: groupes.setdefault(safe(p,"classe","Sans classe") or "Sans classe", []).append(p)
     for cl in sorted(groupes.keys()):
@@ -428,44 +484,45 @@ def supprimer_prof(pid, eid):
 @app.route("/resultats/<int:eid>", methods=["GET","POST"])
 def resultats(eid):
     role = request.args.get("role", "pdg"); c = db(); ev = c.execute("SELECT * FROM eleves WHERE ecole=?", (eid,)).fetchall()
+    ec = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone()
     if request.method == "POST":
         c.execute("INSERT INTO notes(ecole,eleve,matiere,note,type_note) VALUES(?,?,?,?,?)", (eid, num(request.form.get("eleve")), request.form.get("matiere") or "", num(request.form.get("note")), request.form.get("type_note") or "cours")); c.commit()
     ns = c.execute("SELECT notes.*, eleves.nom, eleves.prenom FROM notes JOIN eleves ON notes.eleve=eleves.id WHERE notes.ecole=?", (eid,)).fetchall(); c.close()
     opt = "".join([f"<option value={e['id']}>{e['nom']} {e['prenom']} - {safe(e,'matricule','')} - {e['classe']}</option>" for e in ev])
-    h = f"<div class=b><h2>Resultats</h2><p>Pour College / Lycee, choisis Cours ou Composition. Pour Primaire, laisse Cours. Primaire : Pas d'Anglais.</p><form method=POST><select name=eleve>{opt}</select><input name=matiere placeholder='Matiere' required><select name=type_note><option value='cours'>Note de Cours</option><option value='composition'>Composition</option></select><input name=note placeholder='Note sur 10 (Primaire) ou 20 (College)'><button>ENREGISTRER NOTE</button></form><table><tr><th>Eleve</th><th>Matiere</th><th>Type</th><th>Note</th></tr>"
+    h = f"<div class=b><div style='text-align:center'>{logo_html(ec, 90)}<h2>Feuille des Resultats - {ec['nom'] if ec else ''}</h2><p>IRE : {safe(ec,'ire','-')} / DSEE : {safe(ec,'dsee','-')} / TEL : {ec['tel'] if ec else ''}</p></div><p>Pour College / Lycee, choisis Cours ou Composition. Pour Primaire, laisse Cours. Primaire : Pas d'Anglais.</p><form method=POST><select name=eleve>{opt}</select><input name=matiere placeholder='Matiere' required><select name=type_note><option value='cours'>Note de Cours</option><option value='composition'>Composition</option></select><input name=note placeholder='Note sur 10 (Primaire) ou 20 (College)'><button>ENREGISTRER NOTE</button></form><button onclick='window.print()' style='background:#2e7d32'>⬇️ TELECHARGER LA FEUILLE DES RESULTATS AVEC LOGO</button><table><tr><th>Eleve</th><th>Matiere</th><th>Type</th><th>Note</th></tr>"
     for n in ns: h += f"<tr><td>{n['nom']} {n['prenom']}</td><td>{n['matiere']}</td><td>{safe(n,'type_note','cours')}</td><td>{n['note']}</td></tr>"
     h += f"</table><a href=/dash/{eid}?role={role}>Retour</a></div>"; return render_template_string(S + h)
+def bulletin_html(c, el, ec, semestre="1ER SEMESTRE"):
+    lignes, total_coef, total_cours, total_compo, total_moy, moy_gen = calcul_bulletin(c, el["id"], el["classe"])
+    rang, total_eleves = rang_eleve(c, el["ecole"], el["id"], el["classe"])
+    sur = sur_quoi(el["classe"])
+    lh = logo_html(ec, 90)
+    rows_html = ""
+    for i,(m,coef,mc,mp,moy) in enumerate(lignes, start=1):
+        rows_html += f"<tr><td>{i}</td><td>{m}</td><td>{coef}</td><td>{mc:.2f}</td><td>{mp:.2f}</td><td>{moy:.2f}</td></tr>"
+    annee = f"{date.today().year-1}-{date.today().year}" if date.today().month < 10 else f"{date.today().year}-{date.today().year+1}"
+    return f"<div style='border:1px solid #000; padding:12px; margin-bottom:20px; font-family:Arial; background:#fff'><div style='text-align:center'>{lh}<p style='margin:2px; font-size:13px'>REPUBLIQUE DE GUINEE<br>TRAVAIL - JUSTICE - SOLIDARITE<br>MINISTERE DE L'ENSEIGNEMENT PRE-UNIVERSITAIRE</p><p style='margin:2px; font-size:13px'>MENA / IRE/DPE : {safe(ec,'ire','-')} / DSEE : {safe(ec,'dsee','-')} / TEL : {ec['tel'] if ec else ''}</p><h3 style='margin:4px; font-size:20px'>{ec['nom'] if ec else ''}</h3><p style='margin:2px; font-size:13px'>ANNEE SCOLAIRE : {annee}</p><h3 style='margin:4px; background:#eee; padding:6px'>BULLETIN DE NOTES DU {semestre}</h3></div><p style='font-size:15px'><b>Matricule :</b> {safe(el,'matricule','-')} &nbsp; <b>Prenom :</b> {el['prenom']} &nbsp; <b>Nom :</b> {el['nom']} &nbsp; <b>Classe :</b> {el['classe']}</p><p style='font-size:15px'>Le {str(date.today())}</p><table style='width:100%;border-collapse:collapse;font-size:14px'><tr><th style='border:1px solid #000;padding:6px'>N°</th><th style='border:1px solid #000;padding:6px'>Matieres</th><th style='border:1px solid #000;padding:6px'>Coef</th><th style='border:1px solid #000;padding:6px'>Note cours</th><th style='border:1px solid #000;padding:6px'>Note compo</th><th style='border:1px solid #000;padding:6px'>Moyenne</th></tr>{rows_html}<tr><td style='border:1px solid #000;padding:6px'></td><td style='border:1px solid #000;padding:6px'><b>TOTAL</b></td><td style='border:1px solid #000;padding:6px'><b>{total_coef}</b></td><td style='border:1px solid #000;padding:6px'><b>{total_cours:.2f}</b></td><td style='border:1px solid #000;padding:6px'><b>{total_compo:.2f}</b></td><td style='border:1px solid #000;padding:6px'><b>{total_moy:.2f}</b></td></tr></table><div style='border:1px solid #000; padding:10px; margin-top:10px'><h3 style='text-align:center; margin:4px'>RESULTATS DU {semestre}</h3><p style='font-size:16px'><b>MOYENNE GENERALE :</b> {moy_gen:.2f} / {sur} &nbsp;&nbsp; <b>RANG :</b> {rang}eme / {total_eleves} &nbsp;&nbsp; <b>MENTION :</b> {mention(moy_gen)}</p></div><br><div style='display:flex; justify-content:space-between; font-size:15px'><div>LE DIRECTEUR DES ETUDES<br><br><br>Signature + Cachet</div><div>LE PROFESSEUR PRINCIPAL<br><br><br>Signature</div></div></div>"
 @app.route("/bulletin/<int:eid>")
 def bulletin(eid):
     c = db(); el = c.execute("SELECT * FROM eleves WHERE id=?", (eid,)).fetchone()
     if not el: c.close(); return redirect("/liste")
-    ec = c.execute("SELECT * FROM ecoles WHERE id=?", (el["ecole"],)).fetchone(); notes = c.execute("SELECT * FROM notes WHERE eleve=?", (eid,)).fetchall()
-    mats = {}
-    for n in notes: mats.setdefault(n["matiere"], []).append(n)
-    lignes = ""; total = 0; nb = 0
-    sur = sur_quoi(el["classe"])
-    for m, ns in mats.items():
-        if est_primaire(el["classe"]): moy = sum([x["note"] for x in ns]) / len(ns)
-        else:
-            cours = [x["note"] for x in ns if (safe(x,"type_note","cours"))=="cours"]; compo = [x["note"] for x in ns if (safe(x,"type_note",""))=="composition"]
-            if cours and compo: moy = (sum(cours)/len(cours) + (sum(compo)/len(compo))*2) / 3
-            elif compo: moy = sum(compo)/len(compo)
-            else: moy = sum(cours)/len(cours) if cours else 0
-        total += moy; nb += 1; lignes += f"<tr><td>{m}</td><td>{round(moy,2)} / {sur}</td></tr>"
-    moy_gen = round(total / nb, 2) if nb else 0; c.close()
-    return render_template_string(S + f"<div class=b><h2 style='text-align:center'>BULLETIN DE NOTES</h2><h3 style='text-align:center'>{ec['nom'] if ec else ''}</h3><p><b>Eleve :</b> {el['nom']} {el['prenom']} &nbsp; <b>Matricule :</b> {safe(el,'matricule','-')} &nbsp; <b>Classe :</b> {el['classe']}</p><table border=1 width=100% cellpadding=8><tr><th>Matiere</th><th>Moyenne</th></tr>{lignes}</table><h3>Moyenne Generale : {moy_gen} / {sur}</h3><button onclick='window.print()' style='background:#2e7d32'>⬇️ TELECHARGER LE BULLETIN</button><br><a href=/dash/{el['ecole']}>Retour</a></div>")
+    ec = c.execute("SELECT * FROM ecoles WHERE id=?", (el["ecole"],)).fetchone()
+    semestre = request.args.get("semestre", "1ER SEMESTRE")
+    html_b = bulletin_html(c, el, ec, semestre)
+    c.close()
+    return render_template_string(S + f"<div class=b><div style='text-align:center; margin-bottom:10px'><a href='/bulletin/{eid}?semestre=1ER SEMESTRE'><button style='background:#1976d2'>1ER SEMESTRE</button></a><a href='/bulletin/{eid}?semestre=2EME SEMESTRE'><button style='background:#ef6c00'>2EME SEMESTRE</button></a></div>{html_b}<button onclick='window.print()' style='background:#2e7d32'>⬇️ TELECHARGER LE BULLETIN AVEC LOGO</button><br><a href=/dash/{el['ecole']}>Retour</a></div>")
 @app.route("/bulletins/<int:eid>")
 def bulletins_par_classe(eid):
     role = request.args.get("role", "pdg"); classe = request.args.get("classe", "")
     c = db(); ec = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone(); eleves = c.execute("SELECT * FROM eleves WHERE ecole=? AND classe LIKE ?", (eid, classe + "%")).fetchall() if classe else []; c.close()
     classes = classes_pour_ecole(ec)
-    h = f"<div class=b><h2>Bulletins par Classe - {ec['nom'] if ec else ''}</h2><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>-- Choisir une classe --</option>"
+    h = f"<div class=b><div style='text-align:center'>{logo_html(ec, 80)}<h2>Bulletins par Classe - {ec['nom'] if ec else ''}</h2></div><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>-- Choisir une classe --</option>"
     for cl in classes:
         sel = "selected" if cl == classe else ""; h += f"<option {sel}>{cl}</option>"
     h += f"</select><input type=hidden name=role value={role}></form>"
     if classe:
         h += f"<h3 class=classe>📚 {classe} - {len(eleves)} eleves</h3>"
-        h += f"<a href='/imprimer-bulletins/{eid}?role={role}&classe={classe}'><button style='background:#2e7d32'>⬇️ TELECHARGER TOUS LES BULLETINS DE {classe} EN UN COUP</button></a>"
+        h += f"<a href='/imprimer-bulletins/{eid}?role={role}&classe={classe}'><button style='background:#2e7d32'>⬇️ TELECHARGER TOUS LES BULLETINS DE {classe} EN UN COUP AVEC LOGO</button></a>"
         for el in eleves: h += f"<p>{el['nom']} {el['prenom']} - Matricule : {safe(el,'matricule','-')} - <a href=/bulletin/{el['id']}>Voir Bulletin</a></p>"
     h += f"<a href=/dash/{eid}?role={role}>Retour</a></div>"; return render_template_string(S + h)
 @app.route("/imprimer-bulletins/<int:eid>")
@@ -473,24 +530,10 @@ def imprimer_bulletins(eid):
     role = request.args.get("role", "pdg"); classe = request.args.get("classe", "")
     c = db(); ec = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone()
     eleves = c.execute("SELECT * FROM eleves WHERE ecole=? AND classe LIKE ?", (eid, classe + "%")).fetchall() if classe else []
-    sur = sur_quoi(classe)
-    html = f"<meta name='viewport' content='width=device-width, initial-scale=1'><style>body{{font-family:Arial;padding:10px}}table{{width:100%;border-collapse:collapse}}td,th{{border:1px solid #000;padding:8px}}.page{{page-break-after:always; border:1px solid #ccc; padding:15px; margin-bottom:20px}}@media print{{.no-print{{display:none}}}}</style><div class='no-print' style='text-align:center'><button onclick='window.print()' style='padding:18px; background:#2e7d32; color:white; border:none; border-radius:12px; font-size:19px; font-weight:bold; width:100%'>⬇️ TELECHARGER TOUS LES BULLETINS - {classe}</button><p>Quand ça s'ouvre, choisis 'Enregistrer en PDF'</p><a href='/bulletins/{eid}?role={role}&classe={classe}'>Retour</a></div>"
+    html = f"<meta name='viewport' content='width=device-width, initial-scale=1'><style>body{{font-family:Arial;padding:10px}}@media print{{.no-print{{display:none}}}}.page{{page-break-after:always}}</style><div class='no-print' style='text-align:center'><button onclick='window.print()' style='padding:18px; background:#2e7d32; color:white; border:none; border-radius:12px; font-size:19px; font-weight:bold; width:100%'>⬇️ TELECHARGER TOUS LES BULLETINS - {classe} AVEC LOGO</button><p>Quand ça s'ouvre, choisis 'Enregistrer en PDF'</p><a href='/bulletins/{eid}?role={role}&classe={classe}'>Retour</a></div>"
     if not eleves: html += "<p>Pas d'eleve dans cette classe.</p>"
     for el in eleves:
-        notes = c.execute("SELECT * FROM notes WHERE eleve=?", (el["id"],)).fetchall()
-        mats = {}
-        for n in notes: mats.setdefault(n["matiere"], []).append(n)
-        lignes = ""; total = 0; nb = 0
-        for m, ns in mats.items():
-            if est_primaire(el["classe"]): moy = sum([x["note"] for x in ns]) / len(ns)
-            else:
-                cours = [x["note"] for x in ns if (safe(x,"type_note","cours"))=="cours"]; compo = [x["note"] for x in ns if (safe(x,"type_note",""))=="composition"]
-                if cours and compo: moy = (sum(cours)/len(cours) + (sum(compo)/len(compo))*2) / 3
-                elif compo: moy = sum(compo)/len(compo)
-                else: moy = sum(cours)/len(cours) if cours else 0
-            total += moy; nb += 1; lignes += f"<tr><td>{m}</td><td>{round(moy,2)} / {sur}</td></tr>"
-        moy_gen = round(total / nb, 2) if nb else 0
-        html += f"<div class='page'><h2 style='text-align:center'>BULLETIN DE NOTES</h2><h3 style='text-align:center'>{ec['nom'] if ec else ''}</h3><p><b>Eleve :</b> {el['nom']} {el['prenom']} &nbsp; <b>Matricule :</b> {safe(el,'matricule','-')} &nbsp; <b>Classe :</b> {el['classe']}</p><table><tr><th>Matiere</th><th>Moyenne</th></tr>{lignes}</table><h3>Moyenne Generale : {moy_gen} / {sur}</h3><br><p>Signature Directeur : .................... &nbsp;&nbsp; Signature Parent : ....................</p></div>"
+        html += f"<div class='page'>{bulletin_html(c, el, ec, '1ER SEMESTRE')}</div>"
     c.close()
     return html
 @app.route("/imprimer-liste/<int:eid>")
@@ -498,7 +541,8 @@ def imprimer_liste(eid):
     role = request.args.get("role", "pdg"); classe = request.args.get("classe", "")
     c = db(); ec = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone()
     eleves = c.execute("SELECT * FROM eleves WHERE ecole=? AND classe LIKE ?", (eid, classe + "%")).fetchall() if classe else []
-    html = f"<meta name='viewport' content='width=device-width, initial-scale=1'><style>body{{font-family:Arial;padding:12px}}table{{width:100%;border-collapse:collapse}}td,th{{border:1px solid #000;padding:10px;font-size:18px}}@media print{{.no-print{{display:none}}}}</style><div class='no-print' style='text-align:center'><button onclick='window.print()' style='padding:18px; background:#1976d2; color:white; border:none; border-radius:12px; font-size:19px; font-weight:bold; width:100%'>⬇️ TELECHARGER LA LISTE - {classe}</button><p>Quand ça s'ouvre, choisis 'Enregistrer en PDF'</p><a href='/eleves/{eid}?role={role}&classe={classe}'>Retour</a></div><h2 style='text-align:center'>LISTE DES ELEVES</h2><h3 style='text-align:center'>{ec['nom'] if ec else ''} - Classe : {classe}</h3><p>Nombre d'eleves : <b>{len(eleves)}</b></p><table><tr><th>N°</th><th>Matricule</th><th>Nom</th><th>Prenom</th><th>Parent</th><th>Telephone</th><th>Paye / Total</th></tr>"
+    lh = logo_html(ec, 90)
+    html = f"<meta name='viewport' content='width=device-width, initial-scale=1'><style>body{{font-family:Arial;padding:12px}}table{{width:100%;border-collapse:collapse}}td,th{{border:1px solid #000;padding:10px;font-size:18px}}@media print{{.no-print{{display:none}}}}</style><div class='no-print' style='text-align:center'><button onclick='window.print()' style='padding:18px; background:#1976d2; color:white; border:none; border-radius:12px; font-size:19px; font-weight:bold; width:100%'>⬇️ TELECHARGER LA LISTE - {classe} AVEC LOGO</button><p>Quand ça s'ouvre, choisis 'Enregistrer en PDF'</p><a href='/eleves/{eid}?role={role}&classe={classe}'>Retour</a></div><div style='text-align:center'>{lh}<h2 style='text-align:center'>LISTE DES ELEVES</h2><h3 style='text-align:center'>{ec['nom'] if ec else ''} - Classe : {classe}</h3></div><p>Nombre d'eleves : <b>{len(eleves)}</b></p><table><tr><th>N°</th><th>Matricule</th><th>Nom</th><th>Prenom</th><th>Parent</th><th>Telephone</th><th>Paye / Total</th></tr>"
     for i, el in enumerate(eleves, start=1):
         html += f"<tr><td>{i}</td><td>{safe(el,'matricule','-')}</td><td>{el['nom']}</td><td>{el['prenom']}</td><td>{el['parent']}</td><td>{el['tel']}</td><td>{el['paye']} / {el['total']} GNF</td></tr>"
     html += "</table><br><p>Signature Directeur : ....................</p>"
@@ -507,8 +551,8 @@ def imprimer_liste(eid):
 @app.route("/recus/<int:eid>")
 def recus2(eid):
     role = request.args.get("role", "pdg"); classe_filtre = request.args.get("classe", "")
-    c = db(); rows = c.execute("SELECT * FROM eleves WHERE ecole=? AND classe LIKE ? AND paye>0", (eid, classe_filtre + "%")).fetchall() if classe_filtre else c.execute("SELECT * FROM eleves WHERE ecole=? AND paye>0", (eid,)).fetchall(); c.close()
-    html = "<div class=b><h2>Recus par Classe</h2><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Toutes les classes</option>"
+    c = db(); ec = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone(); rows = c.execute("SELECT * FROM eleves WHERE ecole=? AND classe LIKE ? AND paye>0", (eid, classe_filtre + "%")).fetchall() if classe_filtre else c.execute("SELECT * FROM eleves WHERE ecole=? AND paye>0", (eid,)).fetchall(); c.close()
+    html = f"<div class=b><div style='text-align:center'>{logo_html(ec, 80)}<h2>Recus par Classe - {ec['nom'] if ec else ''}</h2></div><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Toutes les classes</option>"
     for cl in CLASSES:
         sel = "selected" if cl == classe_filtre else ""; html += f"<option {sel}>{cl}</option>"
     html += f"</select><input type=hidden name=role value={role}></form>"
@@ -516,12 +560,12 @@ def recus2(eid):
     for r in rows: groupes.setdefault(r["classe"] or "Sans classe", []).append(r)
     for cl in sorted(groupes.keys()):
         html += f"<h3 class=classe>📚 {cl} - {len(groupes[cl])} recus</h3>"
-        for r in groupes[cl]: html += f"<div style='border:1px solid #ccc; padding:10px; margin:10px; border-radius:10px'>Recu - {r['nom']} {r['prenom']} - Matricule : {safe(r,'matricule','-')} - {r['classe']} - Paye: {r['paye']} GNF / {r['total']} GNF</div>"
+        for r in groupes[cl]: html += f"<div style='border:1px solid #ccc; padding:10px; margin:10px; border-radius:10px'>{logo_html(ec, 40)} Recu - {r['nom']} {r['prenom']} - Matricule : {safe(r,'matricule','-')} - {r['classe']} - Paye: {r['paye']} GNF / {r['total']} GNF</div>"
     html += f"<br><a href='/dash/{eid}?role={role}'>Retour</a></div>"; return render_template_string(S + html)
 @app.route("/retards/<int:eid>")
 def retards2(eid):
-    role = request.args.get("role", "pdg"); c = db(); rows = c.execute("SELECT * FROM eleves WHERE ecole=?", (eid,)).fetchall(); c.close()
-    html = "<div class=b><h2>Retards par Classe</h2>"; groupes = {}
+    role = request.args.get("role", "pdg"); c = db(); ec = c.execute("SELECT * FROM ecoles WHERE id=?", (eid,)).fetchone(); rows = c.execute("SELECT * FROM eleves WHERE ecole=?", (eid,)).fetchall(); c.close()
+    html = f"<div class=b><div style='text-align:center'>{logo_html(ec, 80)}<h2>Retards par Classe - {ec['nom'] if ec else ''}</h2></div>"; groupes = {}
     for e in rows:
         reste = (e["total"] or 0) - (e["paye"] or 0)
         if reste > 0: groupes.setdefault(e["classe"] or "Sans classe", []).append((e, reste))
