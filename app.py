@@ -1,6 +1,3 @@
-Ok PDG, *code complet*, avec *Primaire/College* à la place de College/Lycee, tout le reste dedans. 👏
-
-*Ctrl+A, supprime, colle, Ctrl+S, git push :*
 import os, random, base64, sqlite3
 from flask import Flask, request, redirect, render_template_string
 from datetime import date
@@ -329,4 +326,3 @@ def refuser(did,eid):
  c=db();c.execute("UPDATE demandes_paiement SET statut='refuse' WHERE id=?",(did,));c.commit();c.close();return redirect(f"/demandes-paiement/{eid}")
 if __name__=="__main__":
  app.run(host="0.0.0.0",port=int(os.environ.get("PORT",5000)))
-Après *git push*, crée une école et regarde la liste : *Primaire / Primaire/College / Mixte*. Tu vois Primaire/College ?
