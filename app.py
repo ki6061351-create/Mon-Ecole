@@ -109,29 +109,7 @@ def payer(eid,montant):
   c.execute("INSERT INTO demandes_paiement(ecole,nom_ecole,montant,code,tel_envoyeur,statut,date) VALUES(?,?,?,?,?,?,?)",(eid,e['nom'] if e else '',montant,request.form.get("code") or "",request.form.get("tel") or "",'en_attente',str(date.today())));c.commit();c.close();return f"<div style='text-align:center;padding:30px'><h2>✅ Demande envoyee</h2><a href='/dash/{eid}?role=pdg'>Retour</a></div>"
  c.close();return render_template_string(S+f"<div class=b><h2>Payer {montant} GNF</h2><p>Orange Money <b>623 96 27 90</b> KAIRABA KABA</p><form method=POST><input name=tel placeholder='Ton numero' required><input name=code placeholder='Code Orange Money' required><button>J'AI PAYE</button></form><a href=/abonnement/{eid}>Retour prix</a></div>")
 @app.route("/")
-def home():return "<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:25px;font-family:Arial;max-width:500px;margin:auto'><h1 style='color:#1a237e;font-size:38px'>🎓 KABA EDU</h1><p>L'ecole connectee</p><h2>Bienvenue</h2><a href='/inscrire-ecole'><button style='padding:20px;background:#2e7d32;color:#fff;border:none;border-radius:14px;font-size:20px;font-weight:bold;width:100%;margin:8px 0'>Commencer Gratuitement</button></a><a href='/liste'><button style='padding:20px;background:#1976d2;color:#fff;border:none;border-radius:14px;font-size:20px;font-weight:bold;width:100%;margin:8px 0'>Se Connecter - Ecole</button></a><a href='/login-eleve'><button style='padding:20px;background:#7b1fa2;color:#fff;border:none;border-radius:14px;font-size:20px;font-weight:bold;width:100%'>🎒 Eleve / Parent</button></a></div>"
-@app.route("/login-eleve",methods=["GET","POST"])
-@app.route("/login-eleve/<int:eid>",methods=["GET","POST"])
-def login_eleve(eid=None):
- msg=""
- if request.method=="POST":
-  mat=(request.form.get("matricule") or "").strip().upper();c=db();el=c.execute("SELECT * FROM eleves WHERE UPPER(matricule)=?",(mat,)).fetchone();c.close()
-  if el and (safe(el,"mdp","1234") or "1234")==(request.form.get("mdp") or ""):return redirect(f"/espace-eleve/{el['id']}")
-  msg="<p style='color:red'>Matricule ou mot de passe faux</p>"
- return render_template_string(S+f"<div class=b><h2>🎒 Eleve / Parent</h2>{msg}<form method=POST><input name=matricule placeholder='Matricule' required><input type=password name=mdp placeholder='Mot de passe' required><button>ENTRER</button></form><p>Premier mot de passe : 1234</p><a href=/>Retour</a></div>")
-@app.route("/espace-eleve/<int:elid>")
-def espace_eleve(elid):
- c=db();el=c.execute("SELECT * FROM eleves WHERE id=?",(elid,)).fetchone()
- if not el:c.close();return redirect("/login-eleve")
- ec=c.execute("SELECT * FROM ecoles WHERE id=?",(el["ecole"],)).fetchone();html=bulletin_html(c,el,ec);ns=c.execute("SELECT * FROM notes WHERE eleve=?",(elid,)).fetchall();c.close()
- return render_template_string(S+f"<div class=b>{logo_html(ec,80)}<h2>{el['prenom']} {el['nom']}</h2><p>{safe(el,'matricule','')} - {el['classe']}<br>{ec['nom'] if ec else ''}</p><h3>Paiement : {el['paye']}/{el['total']} GNF - Reste {(el['total'] or 0)-(el['paye'] or 0)}</h3><h3>Notes</h3><table>"+"".join(f"<tr><td>{n['matiere']}</td><td>{n['note']}</td></tr>" for n in ns)+f"</table>{html}<a class=btn href=/changer-mdp-eleve/{elid}>Changer mon mot de passe</a><a class=btn style='background:red' href=/logout>Deconnexion</a></div>")
-@app.route("/changer-mdp-eleve/<int:elid>",methods=["GET","POST"])
-def changer_eleve(elid):
- c=db();el=c.execute("SELECT * FROM eleves WHERE id=?",(elid,)).fetchone();msg=""
- if request.method=="POST":
-  if request.form.get("ancien")==(safe(el,"mdp","1234") or "1234") and len(request.form.get("mdp1") or "")>=4 and request.form.get("mdp1")==request.form.get("mdp2"):c.execute("UPDATE eleves SET mdp=? WHERE id=?",(request.form.get("mdp1"),elid));c.commit();c.close();return redirect(f"/espace-eleve/{elid}")
-  msg="<p style='color:red'>Erreur</p>"
- c.close();return render_template_string(S+f"<div class=b><h2>Changer mot de passe</h2>{msg}<form method=POST><input type=password name=ancien placeholder='Ancien' required><input type=password name=mdp1 placeholder='Nouveau' required><input type=password name=mdp2 placeholder='Confirmer' required><button>CHANGER</button></form></div>")
+def home():return "<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:25px;font-family:Arial;max-width:500px;margin:auto'><h1 style='color:#1a237e;font-size:38px'>🎓 KABA EDU</h1><p>L'ecole connectee</p><h2>Bienvenue sur KABA EDU</h2><a href='/inscrire-ecole'><button style='padding:20px;background:#2e7d32;color:#fff;border:none;border-radius:14px;font-size:20px;font-weight:bold;width:100%;margin:8px 0'>Commencer Gratuitement</button></a><a href='/liste'><button style='padding:20px;background:#1976d2;color:#fff;border:none;border-radius:14px;font-size:20px;font-weight:bold;width:100%'>Se Connecter - Ecole</button></a></div>"
 @app.route("/inscrire-ecole",methods=["GET","POST"])
 def inscrire_ecole():
  if request.method=="POST":
@@ -160,7 +138,7 @@ def changer_logo(eid):
 def liste():
  c=db();rows=c.execute("SELECT * FROM ecoles").fetchall();c.close();h="<div class=b><h2>Mes Ecoles</h2>"
  for r in rows:h+=f"<p>{logo_html(r,60)} <b>{r['nom']}</b></p><a class=btn href=/connexion/{r['id']}>ENTRER</a><a class=btn style='background:#e53935' href=/supprimer_ecole/{r['id']}>SUPPRIMER</a><hr>"
- return render_template_string(S+h+"<a class=btn style='background:#2e7d32' href=/inscrire-ecole>NOUVELLE ECOLE</a><a class=btn style='background:#7b1fa2' href=/login-eleve>ELEVE / PARENT</a></div>")
+ return render_template_string(S+h+"<a class=btn style='background:#2e7d32' href=/inscrire-ecole>NOUVELLE ECOLE</a></div>")
 @app.route("/logout")
 def logout():return redirect("/")
 @app.route("/connexion/<int:eid>",methods=["GET","POST"])
@@ -198,7 +176,7 @@ def parametres(eid,role):
 def choisir(eid):
  c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();c.close()
  if not e:return redirect("/liste")
- return f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:20px;font-family:Arial;max-width:500px;margin:auto'><h1>🎓 KABA EDU</h1>{logo_html(e,80)}<h2>{e['nom']}</h2><p>Qui es-tu ?</p>"+"".join(f"<a href='/login-role/{eid}/{r}'><button style='padding:20px;width:100%;background:{col};color:#fff;border:none;border-radius:14px;font-size:20px;font-weight:bold;margin:10px 0'>{t}</button></a>" for r,t,col in [("directeur","👨‍🏫 DIRECTEUR","#1976d2"),("comptable","🧮 COMPTABLE","#2e7d32"),("prof","📚 PROFESSEUR","#7b1fa2"),("pdg","💼 PDG / FONDATEUR","#ef6c00")])+f"<a href='/login-eleve/{eid}'><button style='padding:20px;width:100%;background:#009688;color:#fff;border:none;border-radius:14px;font-size:20px;font-weight:bold;margin:10px 0'>🎒 ELEVE / PARENT</button></a></div>"
+ return f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:20px;font-family:Arial;max-width:500px;margin:auto'><h1>🎓 KABA EDU</h1>{logo_html(e,80)}<h2>{e['nom']}</h2><p>Qui es-tu ?</p>"+"".join(f"<a href='/login-role/{eid}/{r}'><button style='padding:20px;width:100%;background:{col};color:#fff;border:none;border-radius:14px;font-size:20px;font-weight:bold;margin:10px 0'>{t}</button></a>" for r,t,col in [("directeur","👨‍🏫 DIRECTEUR","#1976d2"),("comptable","🧮 COMPTABLE","#2e7d32"),("prof","📚 PROFESSEUR","#7b1fa2"),("pdg","💼 PDG / FONDATEUR","#ef6c00")])+"</div>"
 @app.route("/login-role/<int:eid>/<role>",methods=["GET","POST"])
 def login_role(eid,role):
  c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();msg=""
@@ -328,7 +306,7 @@ def eleve(eid):
 @app.route("/eleve-cree/<int:elid>")
 def eleve_cree(elid):
  c=db();el=c.execute("SELECT * FROM eleves WHERE id=?",(elid,)).fetchone();c.close()
- return render_template_string(S+f"<div class=b><h2>✅ {el['prenom']} {el['nom']}</h2><p>Matricule / Identifiant :</p><h1 style='text-align:center;color:#7b1fa2'>{safe(el,'matricule','')}</h1><p>Mot de passe : <b>{safe(el,'mdp','1234')}</b></p><a class=btn href=/login-eleve>TESTER CONNEXION ELEVE</a><a href=/dash/{el['ecole']}?role=pdg>Retour</a></div>") if el else redirect("/")
+ return render_template_string(S+f"<div class=b><h2>✅ {el['prenom']} {el['nom']}</h2><p>Matricule :</p><h1 style='text-align:center;color:#7b1fa2'>{safe(el,'matricule','')}</h1><a class=btn href=/dash/{el['ecole']}?role=pdg>RETOUR</a></div>") if el else redirect("/")
 @app.route("/profs/<int:eid>")
 def profs(eid):
  role=request.args.get("role","pdg");c=db();ec=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();rows=c.execute("SELECT * FROM profs WHERE ecole=?",(eid,)).fetchall();c.close();h=f"<div class=b>{logo_html(ec,80)}<h2>Profs</h2><a class=btn href=/inscrire-prof/{eid}>+ PROF</a>"
