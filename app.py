@@ -67,7 +67,7 @@ def rang_eleve(c,eid,elid,cl):
   if x==elid:return i,len(sc)
  return 0,len(sc)
 @app.errorhandler(404)
-def nf(e):return f"<div style='text-align:center;padding:30px;font-family:Arial'><h2>Page introuvable</h2><p>{request.path}</p><a href='/liste'>Retour a mes ecoles</a></div>",404
+def nf(e):return f"<div style='text-align:center;padding:30px;font-family:Arial'><h2>Page introuvable</h2><p>{request.path}</p><a href='/liste'>Retour</a></div>",404
 @app.route("/abonnement")
 @app.route("/abonnement/<int:eid>")
 @app.route("/voir-abonnement/<int:eid>")
@@ -76,20 +76,20 @@ def abonnement(eid=None):
  eid=eid or num(request.args.get("eid")) or 1;c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();c.close()
  def box(titre,desc,mois,annee,col):
   return f"<div style='border:2px solid {col};padding:20px;border-radius:15px;margin:10px'><h3>{titre}</h3><p>{desc}</p><h2>{mois} GNF / mois</h2><p>{annee} GNF / annee</p><a href='/payer/{eid}/{mois.replace('.','')}'><button style='padding:18px;width:100%;background:{col};color:white;border:none;border-radius:12px;font-size:19px;font-weight:bold;margin:5px 0'>PAYER {mois} GNF</button></a><a href='/payer/{eid}/{annee.replace('.','')}'><button style='padding:18px;width:100%;background:{col};color:white;border:none;border-radius:12px;font-size:19px;font-weight:bold;margin:5px 0'>PAYER L'ANNEE {annee} GNF</button></a></div>"
- return f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:20px;font-family:Arial;max-width:500px;margin:auto'><h1>🎓 KABA EDU</h1><h2>Payer Abonnement</h2><p>Ecole : {e['nom'] if e else ''}</p>"+box("🏫 PETITE ECOLE","1 cycle","150.000","1.200.000","#2e7d32")+box("🏫🏫 ECOLE MOYENNE","2 cycles","250.000","2.000.000","#1976d2")+box("🎓 GRANDE ECOLE","Primaire + College + Lycee","350.000","2.800.000","#ef6c00")+f"<a href='/dash/{eid}?role=pdg'><button style='padding:18px;width:100%;background:#666;color:white;border:none;border-radius:12px;font-size:19px'>Retour a mon ecole</button></a></div>"
+ return f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:20px;font-family:Arial;max-width:500px;margin:auto'><h1>🎓 KABA EDU</h1><h2>Payer Abonnement</h2><p>{e['nom'] if e else ''}</p>"+box("🏫 PETITE ECOLE","1 cycle","100.000","800.000","#2e7d32")+box("🏫🏫 ECOLE MOYENNE","2 cycles","200.000","1.600.000","#1976d2")+box("🎓 GRANDE ECOLE","Primaire + College + Lycee","300.000","2.400.000","#ef6c00")+f"<a href='/dash/{eid}?role=pdg'><button style='padding:18px;width:100%;background:#666;color:white;border:none;border-radius:12px'>Retour a mon ecole</button></a></div>"
 @app.route("/payer/<int:eid>/<int:montant>",methods=["GET","POST"])
 def payer(eid,montant):
  c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
  if request.method=="POST":
-  c.execute("INSERT INTO demandes_paiement(ecole,nom_ecole,montant,code,tel_envoyeur,statut,date) VALUES(?,?,?,?,?,?,?)",(eid,e['nom'] if e else '',montant,request.form.get("code") or "",request.form.get("tel") or "",'en_attente',str(date.today())));c.commit();c.close();return f"<div style='text-align:center;padding:30px;font-family:Arial'><h2>✅ Demande envoyee</h2><a href='/dash/{eid}?role=pdg'>Retour a mon ecole</a></div>"
- c.close();return f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:20px;font-family:Arial;max-width:500px;margin:auto'><h2>Payer {montant} GNF</h2><div style='background:#fff3e0;padding:20px;border-radius:15px'><p>Orange Money <b style='font-size:22px'>623 96 27 90</b><br>KAIRABA KABA<br>{montant} GNF</p></div><form method=POST><input name=tel placeholder='Ton numero' required style='width:100%;padding:16px;margin:8px 0;box-sizing:border-box'><input name=code placeholder='Code Orange Money' required style='width:100%;padding:16px;margin:8px 0;box-sizing:border-box'><button style='padding:18px;width:100%;background:#2e7d32;color:white;border:none;border-radius:12px;font-size:19px;font-weight:bold'>J'AI PAYE</button></form><a href='/abonnement/{eid}'>Retour aux prix</a></div>"
+  c.execute("INSERT INTO demandes_paiement(ecole,nom_ecole,montant,code,tel_envoyeur,statut,date) VALUES(?,?,?,?,?,?,?)",(eid,e['nom'] if e else '',montant,request.form.get("code") or "",request.form.get("tel") or "",'en_attente',str(date.today())));c.commit();c.close();return f"<div style='text-align:center;padding:30px'><h2>✅ Demande envoyee</h2><a href='/dash/{eid}?role=pdg'>Retour</a></div>"
+ c.close();return f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:20px;font-family:Arial;max-width:500px;margin:auto'><h2>Payer {montant} GNF</h2><p>Orange Money <b>623 96 27 90</b> KAIRABA KABA</p><form method=POST><input name=tel placeholder='Ton numero' required style='width:100%;padding:16px;margin:8px 0;box-sizing:border-box'><input name=code placeholder='Code Orange Money' required style='width:100%;padding:16px;margin:8px 0;box-sizing:border-box'><button style='padding:18px;width:100%;background:#2e7d32;color:white;border:none;border-radius:12px;font-weight:bold'>J'AI PAYE</button></form><a href='/abonnement/{eid}'>Retour aux prix</a></div>"
 @app.route("/")
 def home():return "<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:25px;font-family:Arial;max-width:500px;margin:auto'><h1 style='color:#1a237e;font-size:38px'>🎓 KABA EDU</h1><p>L'ecole connectee</p><h2>Bienvenue sur KABA EDU</h2><a href='/inscrire-ecole'><button style='padding:20px;background:#2e7d32;color:white;border:none;border-radius:14px;font-size:20px;font-weight:bold;width:100%;margin:8px 0'>Commencer Gratuitement</button></a><a href='/liste'><button style='padding:20px;background:#1976d2;color:white;border:none;border-radius:14px;font-size:20px;font-weight:bold;width:100%'>Se Connecter</button></a></div>"
 @app.route("/inscrire-ecole",methods=["GET","POST"])
 def inscrire_ecole():
  if request.method=="POST":
   c=db();cur=c.execute("INSERT INTO ecoles(nom,directeur,tel,ville,mdp,type_ecole,email,logo,ire,dsee) VALUES(?,?,?,?,?,?,?,?,?,?)",(request.form.get("nom") or "",request.form.get("directeur") or "",request.form.get("tel") or "",request.form.get("ville") or "",request.form.get("mdp") or "1234",request.form.get("type_ecole") or "Mixte",request.form.get("email") or "",logo_data_url(),request.form.get("ire") or "",request.form.get("dsee") or ""));eid=cur.lastrowid;c.commit();c.close();return redirect(f"/connexion/{eid}")
- return render_template_string(S+"<div class=b><h2>Creer mon ecole</h2><form method=POST enctype='multipart/form-data'><input name=nom placeholder='Nom ecole' required><input name=directeur placeholder='Directeur' required><input name=tel placeholder='Telephone' required><input name=ville placeholder='Ville'><input name=email placeholder='Email'><input type=file name=logo_file accept='image/*'><input name=ire placeholder='IRE/DPE'><input name=dsee placeholder='DSEE'><select name=type_ecole><option value='Primaire'>Primaire</option><option value='College-Lycee'>College/Lycee</option><option value='Mixte' selected>Mixte</option></select><input type=password name=mdp required><button>CREER</button></form></div>")
+ return render_template_string(S+"<div class=b><h2>Creer mon ecole</h2><form method=POST enctype='multipart/form-data'><input name=nom placeholder='Nom' required><input name=directeur placeholder='Directeur' required><input name=tel placeholder='Tel' required><input name=ville placeholder='Ville'><input name=email placeholder='Email'><input type=file name=logo_file accept='image/*'><input name=ire placeholder='IRE/DPE'><input name=dsee placeholder='DSEE'><select name=type_ecole><option value='Primaire'>Primaire</option><option value='College-Lycee'>College/Lycee</option><option value='Mixte' selected>Mixte</option></select><input type=password name=mdp required><button>CREER</button></form></div>")
 @app.route("/changer-logo/<int:eid>",methods=["GET","POST"])
 def changer_logo(eid):
  c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
@@ -122,7 +122,7 @@ def oublie(eid):
   if request.form.get("code")!="PDG271108":msg="<p style='color:red'>Code faux 623 96 27 90</p>"
   elif len(request.form.get("mdp1") or "")<4 or request.form.get("mdp1")!=request.form.get("mdp2"):msg="<p style='color:red'>Erreur</p>"
   else:c.execute("UPDATE ecoles SET mdp=? WHERE id=?",(request.form.get("mdp1"),eid));c.commit();c.close();return redirect(f"/connexion/{eid}")
- c.close();return render_template_string(S+f"<div class=b><h2>Oublie {e['nom'] if e else ''}</h2>{msg}<form method=POST><input name=code required><input type=password name=mdp1 required><input type=password name=mdp2 required><button>REINITIALISER</button></form></div>")
+ c.close();return render_template_string(S+f"<div class=b><h2>Oublie</h2>{msg}<form method=POST><input name=code required><input type=password name=mdp1 required><input type=password name=mdp2 required><button>REINITIALISER</button></form></div>")
 @app.route("/parametres/<int:eid>/<role>",methods=["GET","POST"])
 def parametres(eid,role):
  c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();msg=""
@@ -138,7 +138,7 @@ def parametres(eid,role):
 def choisir(eid):
  c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();c.close()
  if not e:return redirect("/liste")
- return f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:20px;font-family:Arial;max-width:500px;margin:auto'><h1>🎓 KABA EDU</h1>{logo_html(e,80)}<h2>{e['nom']}</h2>"+"".join(f"<a href='/login-role/{eid}/{r}'><button style='padding:20px;width:100%;background:{col};color:white;border:none;border-radius:14px;font-size:20px;font-weight:bold;margin:10px 0'>{t}</button></a>" for r,t,col in [("directeur","DIRECTEUR","#1976d2"),("comptable","COMPTABLE","#2e7d32"),("prof","PROFESSEUR","#7b1fa2"),("pdg","PDG","#ef6c00")])+"</div>"
+ return f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:20px;font-family:Arial;max-width:500px;margin:auto'><h1>🎓 KABA EDU</h1>{logo_html(e,80)}<h2>{e['nom']}</h2><p>Qui es-tu ?</p>"+"".join(f"<a href='/login-role/{eid}/{r}'><button style='padding:20px;width:100%;background:{col};color:white;border:none;border-radius:14px;font-size:20px;font-weight:bold;margin:10px 0'>{t}</button></a>" for r,t,col in [("directeur","👨‍🏫 DIRECTEUR","#1976d2"),("comptable","🧮 COMPTABLE","#2e7d32"),("prof","📚 PROFESSEUR","#7b1fa2"),("pdg","💼 PDG / FONDATEUR","#ef6c00")])+"</div>"
 @app.route("/login-role/<int:eid>/<role>",methods=["GET","POST"])
 def login_role(eid,role):
  c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();msg=""
@@ -164,7 +164,7 @@ def iprof(eid):
  if request.method=="POST":
   nom=request.form.get("nom") or "";cycle=request.form.get("cycle") or "College";classe=(request.form.get("classe") or "")+(request.form.get("salle") or "");mat="Toutes matieres" if cycle in ["Maternelle","Primaire"] else request.form.get("matiere") or ""
   c=db();cur=c.execute("INSERT INTO users(ecole,nom,prenom,tel,role,identifiant,mdp,prof_classe,prof_matiere,prof_cycle) VALUES(?,?,?,?,?,?,?,?,?,?)",(eid,nom,request.form.get("prenom") or "",request.form.get("tel") or "","prof",gen_identifiant(nom),"",classe,mat,cycle));uid=cur.lastrowid;c.execute("INSERT INTO profs(ecole,nom,prenom,matiere,tel,classe,cycle) VALUES(?,?,?,?,?,?,?)",(eid,nom,request.form.get("prenom") or "",mat,request.form.get("tel") or "",classe,cycle));c.commit();c.close();return redirect(f"/identifiant-cree/{uid}")
- return render_template_string(S+f"<div class=b><h2>Professeur</h2><form method=POST><input name=nom placeholder='Nom' required><input name=prenom placeholder='Prenom' required><input name=tel placeholder='Tel' required><select name=cycle><option>Maternelle</option><option>Primaire</option><option>College</option><option>Lycee</option></select><select name=classe>{opts}</select><select name=salle><option value=''>Pas de salle</option><option value=' A1'>A1</option><option value=' A2'>A2</option><option value=' A3'>A3</option><option value=' SL'>SL</option><option value=' SS'>SS</option></select><select name=matiere><option>Toutes matieres</option><option>Francais</option><option>Maths</option><option>Anglais</option><option>Histoire-Geo</option><option>Physique</option><option>Chimie</option><option>Biologie</option><option>Economie</option><option>Philosophie</option></select><button>CREER</button></form></div>")
+ return render_template_string(S+f"<div class=b><h2>Professeur</h2><form method=POST><input name=nom placeholder='Nom' required><input name=prenom placeholder='Prenom' required><input name=tel placeholder='Tel' required><select name=cycle><option>Maternelle</option><option>Primaire</option><option>College</option><option>Lycee</option></select><select name=classe>{opts}</select><select name=salle><option value=''>Pas de salle</option><option value=' A1'>A1</option><option value=' A2'>A2</option><option value=' SL'>SL</option><option value=' SS'>SS</option></select><select name=matiere><option>Toutes matieres</option><option>Francais</option><option>Maths</option><option>Anglais</option><option>Histoire-Geo</option><option>Physique</option><option>Chimie</option><option>Biologie</option><option>Economie</option><option>Philosophie</option></select><button>CREER</button></form></div>")
 @app.route("/identifiant-cree/<int:uid>")
 def ident_cree(uid):
  c=db();u=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone();c.close()
@@ -197,7 +197,7 @@ def dash_prof(eid,uid):
  c=db();u=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone();classes=[safe(u,"prof_classe","")] if safe(u,"prof_classe","") else []
  for p in c.execute("SELECT * FROM profs WHERE ecole=? AND nom=?",(eid,u["nom"])).fetchall():
   if safe(p,"classe","") and safe(p,"classe","") not in classes:classes.append(safe(p,"classe",""))
- c.close();h=f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:15px;font-family:Arial;max-width:500px;margin:auto'><h1>🎓 KABA EDU</h1><h2>Prof {u['prenom']} {u['nom']}</h2><p>{safe(u,'prof_matiere','')}</p>"
+ c.close();h=f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:15px;font-family:Arial;max-width:500px;margin:auto'><h1>🎓 KABA EDU</h1><h2>Prof {u['prenom']} {u['nom']}</h2>"
  for cl in classes:h+=f"<a href='/prof-classe/{eid}/{uid}?classe={cl}'><button style='padding:20px;width:100%;background:#7b1fa2;color:white;border:none;border-radius:14px;margin:10px 0'>{cl}</button></a>"
  return h+f"<a href='/changer-mon-mdp-prof/{eid}/{uid}'>Parametres</a></div>"
 @app.route("/prof-classe/<int:eid>/<int:uid>")
@@ -210,33 +210,39 @@ def prof_note(eid,uid,eleve_id):
  c=db();u=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone();el=c.execute("SELECT * FROM eleves WHERE id=?",(eleve_id,)).fetchone()
  if request.method=="POST":
   mat=safe(u,"prof_matiere","") if safe(u,"prof_matiere","") not in ["","Toutes matieres"] else request.form.get("matiere") or "Francais";c.execute("INSERT INTO notes(ecole,eleve,matiere,note,type_note) VALUES(?,?,?,?,?)",(eid,eleve_id,mat,num(request.form.get("note")),request.form.get("type_note") or "cours"));c.commit();c.close();return redirect(f"/prof-classe/{eid}/{uid}?classe={el['classe']}")
- c.close();form="<select name=matiere><option>Francais</option><option>Maths</option><option>Sciences</option><option>Histoire-Geo</option></select>" if est_primaire(el["classe"]) else "<select name=type_note><option value='cours'>Cours</option><option value='composition'>Composition</option></select>"
- return render_template_string(S+f"<div class=b><h2>{el['nom']} {el['prenom']} /{sur_quoi(el['classe'])}</h2><form method=POST>{form}<input name=note required><button>ENREGISTRER</button></form></div>")
+ c.close();form="<select name=matiere><option>Francais</option><option>Maths</option><option>Sciences</option></select>" if est_primaire(el["classe"]) else "<select name=type_note><option value='cours'>Cours</option><option value='composition'>Composition</option></select>"
+ return render_template_string(S+f"<div class=b><h2>{el['nom']} /{sur_quoi(el['classe'])}</h2><form method=POST>{form}<input name=note required><button>ENREGISTRER</button></form></div>")
 @app.route("/dash/<int:eid>")
 def dash(eid):
  role=request.args.get("role","pdg");c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
  if not e:c.close();return redirect("/liste")
  nb=c.execute("SELECT COUNT(*) FROM eleves WHERE ecole=?",(eid,)).fetchone()[0];np=c.execute("SELECT COUNT(*) FROM profs WHERE ecole=?",(eid,)).fetchone()[0];tot=c.execute("SELECT SUM(paye) FROM eleves WHERE ecole=?",(eid,)).fetchone()[0] or 0;ret=c.execute("SELECT COUNT(*) FROM eleves WHERE ecole=? AND (total-paye)>0",(eid,)).fetchone()[0];c.close()
  def btn(u,t,col="#1a73e8"):return f"<a href='{u}'><button style='width:100%;padding:16px;margin:8px 0;background:{col};color:white;border:none;border-radius:12px;font-size:18px;font-weight:bold'>{t}</button></a>"
- h=f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:15px;font-family:Arial;max-width:500px;margin:auto'><h1>🎓 KABA EDU</h1>{logo_html(e,90)}<h2>{e['nom']}</h2><p>{role.upper()} {nb} eleves {np} profs {tot} GNF</p>"
- if role in ["pdg","comptable"]:h+=btn(f"/eleve/{eid}?role={role}","+ ELEVE","#2e7d32")
- if role in ["pdg","directeur"]:h+=btn(f"/eleves/{eid}?role={role}","Eleves")+btn(f"/profs/{eid}?role={role}","Profs")+btn(f"/resultats/{eid}?role={role}","Resultats")+btn(f"/classement/{eid}?role={role}","Classement","#7b1fa2")+btn(f"/bulletins/{eid}?role={role}","Bulletins")
- if role in ["pdg","comptable"]:h+=btn(f"/paiements/{eid}?role={role}","Paiements","#2e7d32")+btn(f"/recus/{eid}?role={role}","Recus")+btn(f"/retards/{eid}?role={role}",f"Retards ({ret})")
- if role=="pdg":h+=btn(f"/changer-logo/{eid}","Changer Logo","#009688")+btn(f"/inscrire-directeur/{eid}","+ Directeur","#ef6c00")+btn(f"/inscrire-comptable/{eid}","+ Comptable","#ef6c00")+btn(f"/inscrire-prof/{eid}","+ Professeur","#7b1fa2")+btn(f"/utilisateurs/{eid}","Utilisateurs","#333")+btn(f"/demandes-paiement/{eid}","Demandes Paiement VALIDER","red")+btn(f"/abonnement/{eid}","Voir Abonnement")+btn(f"/statistiques/{eid}","Statistiques")
- return h+btn(f"/parametres/{eid}/{role}","Parametres","#333")+btn(f"/choisir-role/{eid}","Changer Role","#666")+btn("/logout","Deconnexion","red")+"</div>"
+ h=f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:15px;font-family:Arial;max-width:500px;margin:auto'><h1 style='color:#1a237e'>🎓 KABA EDU</h1>{logo_html(e,90)}<h2>{e['nom']}</h2><p>Bienvenue - {role.upper()} - {safe(e,'type_ecole','Mixte')}</p><div style='display:flex;gap:10px'><div style='background:#e3f2fd;padding:15px;border-radius:15px;flex:1'><h2>{nb}</h2><p>Eleves</p></div><div style='background:#fff3e0;padding:15px;border-radius:15px;flex:1'><h2>{np}</h2><p>Profs</p></div><div style='background:#e8f5e9;padding:15px;border-radius:15px;flex:1'><h2>{tot} GNF</h2><p>Recettes</p></div></div>"
+ if role in ["pdg","comptable"]:h+=btn(f"/eleve/{eid}?role={role}","+ INSCRIRE UN ELEVE","#2e7d32")
+ if role in ["pdg","directeur"]:h+=btn(f"/inscrire-prof/{eid}","+ INSCRIRE UN PROF")
+ if role in ["pdg","directeur"]:
+  h+="<div style='background:#e3f2fd;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>1 - DIRECTEUR</h3>"
+  h+=btn(f"/eleves/{eid}?role={role}","Voir Eleves par Classe")+btn(f"/profs/{eid}?role={role}","Voir Profs par Classe")+btn(f"/resultats/{eid}?role={role}","Resultats")+btn(f"/classement/{eid}?role={role}","🏆 Classement 1er, 2eme...","#7b1fa2")+btn(f"/bulletins/{eid}?role={role}","Bulletins par Classe")+"</div>"
+ if role in ["pdg","comptable"]:
+  h+="<div style='background:#e8f5e9;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>2 - COMPTABLE</h3>"
+  h+=btn(f"/paiements/{eid}?role={role}","Gerer Paiements - Par Classe / Par Mois Oct-Juin","#2e7d32")+btn(f"/recus/{eid}?role={role}","Recus par Classe")+btn(f"/retards/{eid}?role={role}",f"Retards ({ret})")+btn(f"/eleve/{eid}?role={role}","+ Inscrire un eleve")+"</div>"
+ if role=="pdg":
+  h+="<div style='background:#fff3e0;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>3 - PDG / FONDATEUR</h3>"
+  h+=btn(f"/changer-logo/{eid}","🖼️ Changer le Logo de l'ecole","#009688")+btn(f"/inscrire-directeur/{eid}","+ Inscrire un Directeur","#ef6c00")+btn(f"/inscrire-comptable/{eid}","+ Inscrire un Comptable","#ef6c00")+btn(f"/inscrire-prof/{eid}","+ Inscrire un Professeur","#7b1fa2")+btn(f"/utilisateurs/{eid}","👥 Utilisateurs - Reinitialiser Mot de Passe","#333")+btn(f"/demandes-paiement/{eid}","💰 Demandes de Paiement - VALIDER","red")+btn(f"/abonnement/{eid}","Voir Abonnement")+btn(f"/statistiques/{eid}","Statistiques")+"</div>"
+ return h+btn(f"/parametres/{eid}/{role}","⚙️ Parametres - Changer mon mot de passe","#333")+btn(f"/choisir-role/{eid}","Changer de Role","#666")+btn("/logout","Deconnexion","red")+"</div>"
 @app.route("/eleves/<int:eid>")
 def eleves_liste(eid):
  role=request.args.get("role","pdg");f=request.args.get("classe","");c=db();ec=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();rows=c.execute("SELECT * FROM eleves WHERE ecole=? AND classe LIKE ?",(eid,f+"%")).fetchall() if f else c.execute("SELECT * FROM eleves WHERE ecole=?",(eid,)).fetchall();c.close();g={}
  for r in rows:g.setdefault(r["classe"],[]).append(r)
- h=f"<div class=b>{logo_html(ec,80)}<h2>Eleves</h2><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Toutes</option>"+"".join(f"<option {'selected' if x==f else ''}>{x}</option>" for x in classes_pour_ecole(ec))+f"</select><input type=hidden name=role value={role}></form>"
+ h=f"<div class=b>{logo_html(ec,80)}<h2>Eleves par Classe</h2><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Toutes</option>"+"".join(f"<option {'selected' if x==f else ''}>{x}</option>" for x in classes_pour_ecole(ec))+f"</select><input type=hidden name=role value={role}></form>"
  if f:h+=f"<a class=btn href='/imprimer-liste/{eid}?classe={f}'>LISTE {f}</a>"
- for cl in sorted(g):
-  h+=f"<h3 class=classe>{cl}</h3>"+"".join(f"<p><b>{r['nom']} {r['prenom']}</b> {safe(r,'matricule','')} {r['paye']}/{r['total']} <a href=/bulletin/{r['id']}>Bulletin</a></p>" for r in g[cl])
+ for cl in sorted(g):h+=f"<h3 class=classe>{cl}</h3>"+"".join(f"<p><b>{r['nom']} {r['prenom']}</b> {r['paye']}/{r['total']} <a href=/bulletin/{r['id']}>Bulletin</a></p>" for r in g[cl])
  return render_template_string(S+h+f"<a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/classement/<int:eid>")
 def classement(eid):
  role=request.args.get("role","pdg");cl=request.args.get("classe","");c=db();ec=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();els=c.execute("SELECT * FROM eleves WHERE ecole=? AND classe LIKE ?",(eid,cl+"%")).fetchall() if cl else [];res=sorted([(el,moyenne_eleve(c,el["id"],el["classe"])) for el in els],key=lambda x:x[1],reverse=True);c.close()
- h=f"<div class=b>{logo_html(ec,90)}<h2>Classement</h2><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Choisir</option>"+"".join(f"<option {'selected' if x==cl else ''}>{x}</option>" for x in classes_pour_ecole(ec))+f"</select><input type=hidden name=role value={role}></form>"
+ h=f"<div class=b>{logo_html(ec,90)}<h2>🏆 Classement</h2><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Choisir</option>"+"".join(f"<option {'selected' if x==cl else ''}>{x}</option>" for x in classes_pour_ecole(ec))+f"</select><input type=hidden name=role value={role}></form>"
  for i,(el,moy) in enumerate(res,1):h+=f"<p><b>{i} {el['nom']} {el['prenom']}</b> {moy}/{sur_quoi(cl)}</p>"
  return render_template_string(S+h+"<button onclick='window.print()'>TELECHARGER</button>"+f"<a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/paiements/<int:eid>",methods=["GET","POST"])
@@ -246,7 +252,7 @@ def paiements(eid):
   elid=num(request.form.get("eleve"));mont=num(request.form.get("montant"))
   if elid and mont:c.execute("UPDATE eleves SET paye=paye+? WHERE id=?",(mont,elid));c.execute("INSERT INTO paiements(ecole,eleve,montant,date) VALUES(?,?,?,?)",(eid,elid,mont,today));c.execute("INSERT INTO paiements_mois(ecole,eleve,mois,montant,date) VALUES(?,?,?,?,?)",(eid,elid,request.form.get("mois"),mont,today));c.commit()
  rows=c.execute("SELECT * FROM eleves WHERE ecole=? AND classe LIKE ?",(eid,f+"%")).fetchall() if f else c.execute("SELECT * FROM eleves WHERE ecole=?",(eid,)).fetchall();ec=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
- h=f"<div class=b>{logo_html(ec,80)}<h2>Paiements</h2><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Toutes</option>"+"".join(f"<option {'selected' if x==f else ''}>{x}</option>" for x in classes_pour_ecole(ec))+f"</select><input type=hidden name=role value={role}></form><form method=POST><select name=eleve>"+"".join(f"<option value={r['id']}>{r['nom']} {r['classe']}</option>" for r in rows)+"</select><select name=mois>"+"".join(f"<option>{m}</option>" for m in MOIS_ANNEE)+"</select><input name=montant required><button>ENREGISTRER</button></form>"
+ h=f"<div class=b>{logo_html(ec,80)}<h2>Paiements par Classe / Mois</h2><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Toutes</option>"+"".join(f"<option {'selected' if x==f else ''}>{x}</option>" for x in classes_pour_ecole(ec))+f"</select><input type=hidden name=role value={role}></form><form method=POST><select name=eleve>"+"".join(f"<option value={r['id']}>{r['nom']} {r['classe']}</option>" for r in rows)+"</select><select name=mois>"+"".join(f"<option>{m}</option>" for m in MOIS_ANNEE)+"</select><input name=montant required><button>ENREGISTRER</button></form>"
  for r in rows:h+=f"<p><b>{r['nom']} {r['prenom']}</b> {r['classe']} {r['paye']}/{r['total']}</p><hr>"
  c.close();return render_template_string(S+h+f"<a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/eleve/<int:eid>",methods=["GET","POST"])
@@ -254,10 +260,10 @@ def eleve(eid):
  role=request.args.get("role","pdg");c=db();e0=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();c.close();opts="".join(f"<option>{x}</option>" for x in classes_pour_ecole(e0))
  if request.method=="POST":
   cl=(request.form.get("classe") or "")+(request.form.get("salle") or "");c=db();c.execute("INSERT INTO eleves(ecole,nom,prenom,classe,parent,tel,total,paye,matricule) VALUES(?,?,?,?,?,?,?,?,?)",(eid,request.form.get("nom"),request.form.get("prenom"),cl,request.form.get("parent"),request.form.get("tel"),num(request.form.get("total")),num(request.form.get("paye")),gen_matricule(c,eid,e0["nom"] if e0 else "ECOLE")));c.commit();c.close();return redirect(f"/eleves/{eid}?role={role}")
- return render_template_string(S+f"<div class=b><h2>Eleve</h2><form method=POST><input name=nom required><input name=prenom required><select name=classe>{opts}</select><select name=salle><option value=''>Pas de salle</option><option value=' A1'>A1</option><option value=' A2'>A2</option><option value=' SL'>SL</option><option value=' SS'>SS</option></select><input name=parent required><input name=tel required><input name=total><input name=paye><button>ENREGISTRER</button></form></div>")
+ return render_template_string(S+f"<div class=b><h2>Inscrire eleve</h2><form method=POST><input name=nom placeholder='Nom' required><input name=prenom placeholder='Prenom' required><select name=classe>{opts}</select><select name=salle><option value=''>Pas de salle</option><option value=' A1'>A1</option><option value=' A2'>A2</option><option value=' SL'>SL</option><option value=' SS'>SS</option></select><input name=parent placeholder='Parent' required><input name=tel placeholder='Tel' required><input name=total placeholder='Frais total'><input name=paye placeholder='Paye'><button>ENREGISTRER</button></form><a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/profs/<int:eid>")
 def profs(eid):
- role=request.args.get("role","pdg");c=db();ec=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();rows=c.execute("SELECT * FROM profs WHERE ecole=?",(eid,)).fetchall();c.close();h=f"<div class=b>{logo_html(ec,80)}<h2>Profs</h2><a class=btn href=/inscrire-prof/{eid}>+ PROF</a>"
+ role=request.args.get("role","pdg");c=db();ec=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();rows=c.execute("SELECT * FROM profs WHERE ecole=?",(eid,)).fetchall();c.close();h=f"<div class=b>{logo_html(ec,80)}<h2>Profs par Classe</h2><a class=btn href=/inscrire-prof/{eid}>+ PROF</a>"
  for p in rows:h+=f"<p><b>{p['nom']} {safe(p,'prenom','')}</b> {safe(p,'matiere','')} {safe(p,'classe','')} <a style='color:red' href='/supprimer-prof/{p['id']}/{eid}'>SUPPRIMER</a></p>"
  return render_template_string(S+h+f"<a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/supprimer-prof/<int:pid>/<int:eid>")
@@ -269,7 +275,7 @@ def sup_prof(pid,eid):
 def resultats(eid):
  role=request.args.get("role","pdg");c=db();ev=c.execute("SELECT * FROM eleves WHERE ecole=?",(eid,)).fetchall();ec=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
  if request.method=="POST":c.execute("INSERT INTO notes(ecole,eleve,matiere,note,type_note) VALUES(?,?,?,?,?)",(eid,num(request.form.get("eleve")),request.form.get("matiere"),num(request.form.get("note")),request.form.get("type_note")));c.commit()
- ns=c.execute("SELECT notes.*,eleves.nom,eleves.prenom FROM notes JOIN eleves ON notes.eleve=eleves.id WHERE notes.ecole=?",(eid,)).fetchall();c.close()
+ ns=c.execute("SELECT notes.*,eleves.nom FROM notes JOIN eleves ON notes.eleve=eleves.id WHERE notes.ecole=?",(eid,)).fetchall();c.close()
  return render_template_string(S+f"<div class=b>{logo_html(ec,90)}<h2>Resultats</h2><form method=POST><select name=eleve>"+"".join(f"<option value={e['id']}>{e['nom']} {e['classe']}</option>" for e in ev)+"</select><input name=matiere required><select name=type_note><option value='cours'>Cours</option><option value='composition'>Composition</option></select><input name=note><button>ENREGISTRER</button></form><table>"+"".join(f"<tr><td>{n['nom']}</td><td>{n['matiere']}</td><td>{n['note']}</td></tr>" for n in ns)+f"</table><a href=/dash/{eid}?role={role}>Retour</a></div>")
 def bulletin_html(c,el,ec,sem="1ER SEMESTRE"):
  lignes,tc,tco,tcp,tm,mg=calcul_bulletin(c,el["id"],el["classe"]);rang,tot=rang_eleve(c,el["ecole"],el["id"],el["classe"])
@@ -284,7 +290,7 @@ def bulletin(eid):
 @app.route("/bulletins/<int:eid>")
 def bulletins(eid):
  role=request.args.get("role","pdg");cl=request.args.get("classe","");c=db();ec=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();els=c.execute("SELECT * FROM eleves WHERE ecole=? AND classe LIKE ?",(eid,cl+"%")).fetchall() if cl else [];c.close()
- h=f"<div class=b>{logo_html(ec,80)}<h2>Bulletins</h2><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Choisir</option>"+"".join(f"<option {'selected' if x==cl else ''}>{x}</option>" for x in classes_pour_ecole(ec))+f"</select><input type=hidden name=role value={role}></form>"+"".join(f"<p>{el['nom']} <a href=/bulletin/{el['id']}>Bulletin</a></p>" for el in els)
+ h=f"<div class=b>{logo_html(ec,80)}<h2>Bulletins par Classe</h2><form method=GET><select name=classe onchange='this.form.submit()'><option value=''>Choisir</option>"+"".join(f"<option {'selected' if x==cl else ''}>{x}</option>" for x in classes_pour_ecole(ec))+f"</select><input type=hidden name=role value={role}></form>"+"".join(f"<p>{el['nom']} <a href=/bulletin/{el['id']}>Bulletin</a></p>" for el in els)
  return render_template_string(S+h+f"<a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/imprimer-bulletins/<int:eid>")
 def imp_b(eid):
@@ -295,10 +301,10 @@ def imp_l(eid):
  return f"<div style='text-align:center'>{logo_html(ec,90)}<h2>LISTE {cl}</h2></div><table>"+"".join(f"<tr><td>{i}</td><td>{el['nom']} {el['prenom']}</td><td>{el['tel']}</td></tr>" for i,el in enumerate(els,1))+"</table><button onclick='window.print()'>TELECHARGER</button>"
 @app.route("/recus/<int:eid>")
 def recus(eid):
- c=db();rows=c.execute("SELECT * FROM eleves WHERE ecole=? AND paye>0",(eid,)).fetchall();c.close();return render_template_string(S+"<div class=b><h2>Recus</h2>"+"".join(f"<p>{r['nom']} {r['classe']} {r['paye']}/{r['total']}</p>" for r in rows)+f"<a href=/dash/{eid}>Retour</a></div>")
+ c=db();rows=c.execute("SELECT * FROM eleves WHERE ecole=? AND paye>0",(eid,)).fetchall();c.close();return render_template_string(S+"<div class=b><h2>Recus par Classe</h2>"+"".join(f"<p>{r['nom']} {r['classe']} {r['paye']}/{r['total']}</p>" for r in rows)+f"<a href=/dash/{eid}>Retour</a></div>")
 @app.route("/retards/<int:eid>")
 def retards(eid):
- c=db();rows=c.execute("SELECT * FROM eleves WHERE ecole=?",(eid,)).fetchall();c.close();return render_template_string(S+"<div class=b><h2>Retards</h2>"+"".join(f"<p>{r['nom']} reste {(r['total'] or 0)-(r['paye'] or 0)}</p>" for r in rows if (r['total'] or 0)>(r['paye'] or 0))+f"<a href=/dash/{eid}>Retour</a></div>")
+ c=db();rows=c.execute("SELECT * FROM eleves WHERE ecole=?",(eid,)).fetchall();c.close();return render_template_string(S+"<div class=b><h2>Retards par Classe</h2>"+"".join(f"<p>{r['nom']} {r['classe']} reste {(r['total'] or 0)-(r['paye'] or 0)}</p>" for r in rows if (r['total'] or 0)>(r['paye'] or 0))+f"<a href=/dash/{eid}>Retour</a></div>")
 @app.route("/statistiques/<int:eid>")
 def stats(eid):
  c=db();nb=c.execute("SELECT COUNT(*) FROM eleves WHERE ecole=?",(eid,)).fetchone()[0];tot=c.execute("SELECT SUM(paye) FROM eleves WHERE ecole=?",(eid,)).fetchone()[0] or 0;c.close();return render_template_string(S+f"<div class=b><h2>Statistiques</h2><p>{nb} eleves {tot} GNF</p><a href=/dash/{eid}?role=pdg>Retour</a></div>")
@@ -311,7 +317,7 @@ def sup_ecole(eid):
  return render_template_string(S+"<div class=b><h2>Supprimer ?</h2><form method=POST><input type=password name=code required><button>SUPPRIMER</button></form></div>")
 @app.route("/demandes-paiement/<int:eid>")
 def demandes(eid):
- c=db();rows=c.execute("SELECT * FROM demandes_paiement WHERE statut='en_attente' ORDER BY id DESC").fetchall();c.close();h="<div style='padding:15px;font-family:Arial;max-width:600px;margin:auto'><h2>Demandes Paiement</h2>"
+ c=db();rows=c.execute("SELECT * FROM demandes_paiement WHERE statut='en_attente' ORDER BY id DESC").fetchall();c.close();h="<div style='padding:15px;font-family:Arial;max-width:600px;margin:auto'><h2>Demandes de Paiement - VALIDER</h2>"
  for r in rows:h+=f"<p><b>{r['nom_ecole']}</b> {r['montant']} GNF {r['code']} {r['tel_envoyeur']}</p><a href='/valider-paiement/{r['id']}/{eid}'><button style='background:green;color:white;padding:14px'>VALIDER</button></a> <a href='/refuser-paiement/{r['id']}/{eid}'><button style='background:red;color:white;padding:14px'>REFUSER</button></a><hr>"
  return h+f"<a href='/dash/{eid}?role=pdg'>Retour</a></div>"
 @app.route("/valider-paiement/<int:did>/<int:eid>")
