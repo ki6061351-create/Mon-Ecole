@@ -1,44 +1,141 @@
 <!DOCTYPE html>
-<html>
+<html lang="fr">
 <head>
-    <title>Mon-Ecole</title>
-    <style>
-        body { font-family: Arial; background: white; text-align: center; margin: 0; }
-        .haut { background: #1E3A8A; color: white; padding: 30px; }
-        .haut h1 { font-size: 40px; margin: 0; }
-        .haut p { color: #F97316; font-weight: bold; }
-        .boite { padding: 20px; }
-        .bouton { display: block; width: 320px; margin: 10px auto; padding: 15px; background: #1E3A8A; color: white; text-decoration: none; font-weight: bold; font-size: 15px; border-radius: 10px; }
-        .orange { background: #F97316; }
-        .vert { background: #16A34A; }
-        .bas { color: gray; margin-top: 30px; font-size: 12px; }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KABA EDU</title>
+<style>
+*{box-sizing:border-box;font-family:Arial}body{margin:0;background:#f5f7fa}
+header{background:#122350;color:#fff;padding:14px;display:flex;justify-content:space-between;align-items:center}
+button{border:0;border-radius:14px;padding:14px;font-weight:bold;cursor:pointer}
+.top{background:#0096a0;color:#fff}.danger{background:#fff;color:#c62828}
+.wrap{max-width:900px;margin:auto;padding:16px}.card{background:#fff;border-radius:18px;padding:18px;margin:14px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.eleves{border:3px solid #0096a0;background:#fff}.compta{border:3px solid #2e7d32;background:#fff}
+.notes{border:3px solid #1976d2;background:#fff}.direction{border:3px solid #7b1fa2;background:#fff}
+h3.e{color:#0096a0}h3.c{color:#2e7d32}h3.n{color:#1976d2}h3.d{color:#7b1fa2}
+input,select{width:100%;padding:13px;margin:7px 0;border:1px solid #ccc;border-radius:10px}
+.main{background:#0096a0;color:#fff;width:100%;font-size:18px}
+table{width:100%;border-collapse:collapse}td,th{padding:10px;border-bottom:1px solid #ddd;text-align:center}
+td:first-child{text-align:left}.hidden{display:none}
+.bulletin{display:flex;background:#fff}.side{width:260px;background:#122350;color:#fff;text-align:center;padding:25px}
+.side .moy{background:#fff;color:#122350;border-radius:16px;padding:18px;margin:25px 0}
+.right{flex:1;padding:25px}.gold{color:#f0b428}
+@media print{header,.no-print{display:none}body{background:#fff}}
+</style>
 </head>
 <body>
-    <div class="haut">
-        <h1>Mon-Ecole</h1>
-        <p>Professionnel - Sans Internet - Kolaboui, Guinee</p>
-    </div>
+<header>
+<div><b id="schoolName">LA BELLE MERE</b><br><small id="who">Non connecte</small></div>
+<div>
+<button class="top" onclick="showRoles()">Changer d'utilisateur</button>
+<button class="danger" onclick="logoutSchool()">Deconnecter l'ecole</button>
+</div>
+</header>
 
-    <div class="boite">
-        <h2>Bienvenue sur Mon-Ecole</h2>
-        <p>Choisis qui tu es :</p>
+<div class="wrap">
+<section id="roles" class="card">
+<h2>Choisir un utilisateur</h2>
+<div class="grid">
+<button class="direction" onclick="login('Directeur')">Directeur</button>
+<button class="compta" onclick="login('Comptable')">Comptable</button>
+<button class="notes" onclick="login('Directeur des Etudes')">Directeur des Etudes</button>
+<button class="notes" onclick="login('Professeur')">Professeur</button>
+</div>
+</section>
 
-        <a class="bouton orange" href="/inscrire">➕ Inscrire un eleve</a>
-        <a class="bouton vert" href="/inscrire_groupe">📋 Inscrire beaucoup d'un coup</a>
-        <a class="bouton vert" href="/inscrire_photo">📸 Inscrire par photo</a>
-        <a class="bouton orange" href="/inscrire_prof">👨‍🏫 Inscrire un Professeur</a>
-        <a class="bouton orange" href="/payer">💰 Payer / Renouveler</a>
+<section id="menu" class="hidden">
+<div class="card"><h3 class="e">ELEVES</h3><div class="grid">
+<button class="eleves" onclick="show('inscription')">Inscrire un eleve</button>
+<button class="eleves" onclick="show('liste');renderList()">Liste des eleves</button>
+<button class="eleves" onclick="alert('Classes : Maternelle, Primaire, College, Lycee')">Classes</button>
+</div></div>
 
-        <a class="bouton" href="/pdg">Je suis Fondateur / PDG</a>
-        <a class="bouton" href="/directeur">Je suis Directeur</a>
-        <a class="bouton" href="/professeur">Je suis Professeur</a>
-        <a class="bouton" href="/comptable">Je suis Comptable</a>
+<div class="card"><h3 class="c">COMPTABILITE</h3><div class="grid">
+<button class="compta" onclick="show('paiement');renderPay()">Paiements</button>
+<button class="compta" onclick="alert('Recus avec matricule BM')">Recus</button>
+<button class="compta" onclick="show('paiement');renderPay()">Reste a payer</button>
+</div></div>
 
-        <p>🏫 Maternelle | 📖 Primaire | 📚 College | 🎓 Lycee</p>
-        <p>📝 Notes + Bulletins | 💰 Frais de Scolarite | 🟢 A JOUR / 🔴 PAS A JOUR</p>
-    </div>
+<div class="card"><h3 class="n">NOTES ET BULLETINS</h3><div class="grid">
+<button class="notes" onclick="show('notes');renderNoteForm()">Mettre les notes</button>
+<button class="notes" onclick="show('bulletins');renderBulletinList()">Bulletins automatiques</button>
+<button class="notes" onclick="show('bulletins');renderBulletinList()">Resultats</button>
+</div></div>
 
-    <div class="bas">Cree par Kaba, PDG Mon-Ecole - Kolaboui, Guinee</div>
+<div class="card"><h3 class="d">DIRECTION</h3><div class="grid">
+<button class="direction" onclick="alert('Professeurs')">Professeurs</button>
+<button class="direction" onclick="stats()">Statistiques</button>
+<button class="direction" onclick="showRoles()">Changer d'utilisateur</button>
+</div></div>
+</section>
+
+<section id="inscription" class="card hidden">
+<h2>Inscription - Comptable</h2>
+<input id="nom" placeholder="Nom"><input id="prenom" placeholder="Prenom">
+<select id="classe"><option>Grande Section</option><option>6eme Annee</option><option selected>10eme</option><option>Terminale</option></select>
+<input id="paye" type="number" placeholder="Montant paye GNF">
+<button class="main" onclick="inscrire()">Inscrire et creer le matricule</button>
+<p id="msg"></p>
+</section>
+
+<section id="liste" class="card hidden"><h2>Liste des eleves</h2><div id="students"></div></section>
+<section id="paiement" class="card hidden"><h2>Paiements</h2><div id="pays"></div></section>
+
+<section id="notes" class="card hidden">
+<h2>Mettre les notes</h2><div id="noteForm"></div>
+<button class="main" onclick="saveNotes()">Enregistrer les notes</button>
+</section>
+
+<section id="bulletins" class="card hidden">
+<h2>Bulletins automatiques</h2><div id="blist"></div><div id="bulletin"></div>
+<button class="main no-print" onclick="window.print()">Imprimer le bulletin</button>
+</section>
+</div>
+
+<script>
+const PREFIX="BM"; // Belle Mere, a changer selon l'ecole
+const SUBJECTS=[["Redaction",2],["Dictee et Questions",2],["Maths",2],["Physique",1],["Chimie",1],["Biologie",1],["Histoire",1],["ECM",1]];
+let role="",students=JSON.parse(localStorage.getItem("students")||"[]");
+let counter=+localStorage.getItem("counter")||1;
+function save(){localStorage.setItem("students",JSON.stringify(students));localStorage.setItem("counter",counter)}
+function hideAll(){["roles","menu","inscription","liste","paiement","notes","bulletins"].forEach(id=>document.getElementById(id).classList.add("hidden"))}
+function show(id){hideAll();document.getElementById("menu").classList.remove("hidden");document.getElementById(id).classList.remove("hidden");window.scrollTo(0,0)}
+function showRoles(){hideAll();document.getElementById("roles").classList.remove("hidden")}
+function login(r){role=r;document.getElementById("who").textContent="Connecte comme : "+r;hideAll();document.getElementById("menu").classList.remove("hidden")}
+function logoutSchool(){role="";document.getElementById("who").textContent="Non connecte";showRoles()}
+function inscrire(){
+ if(role!=="Comptable"&&role!=="Directeur")return alert("C'est le comptable qui inscrit les eleves");
+ let s={matricule:PREFIX+counter++,nom:nom.value.toUpperCase(),prenom:prenom.value,classe:classe.value,paye:+paye.value||0,notes:{}};
+ students.push(s);save();msg.innerHTML="<b>Eleve inscrit : "+s.matricule+"</b>";
+}
+function renderList(){studentsEl.innerHTML=students.map(s=>`<p><b>${s.matricule}</b> - ${s.nom} ${s.prenom} - ${s.classe}</p>`).join("")||"Aucun eleve"}
+const studentsEl=document.getElementById("students");
+function renderPay(){pays.innerHTML=students.map(s=>`<p><b>${s.matricule}</b> ${s.nom} ${s.prenom} : ${s.paye} GNF payes</p>`).join("")}
+function renderNoteForm(){
+ noteForm.innerHTML=`<select id="sel">${students.map((s,i)=>`<option value="${i}">${s.matricule} ${s.nom} ${s.prenom}</option>`).join("")}</select>`+
+ SUBJECTS.map(([m],i)=>`<p>${m}<input id="c${i}" type="number" placeholder="Note cours /20"><input id="p${i}" type="number" placeholder="Note compo /20"></p>`).join("");
+}
+function saveNotes(){let s=students[sel.value];SUBJECTS.forEach(([m],i)=>s.notes[m]=[+document.getElementById("c"+i).value||0,+document.getElementById("p"+i).value||0]);save();alert("Notes enregistrees, bulletin automatique pret")}
+function moyenne(s){let t=0,c=0;SUBJECTS.forEach(([m,coef])=>{let n=s.notes[m]||[0,0];t+=((n[0]+n[1])/2)*coef;c+=coef});return t/c}
+function mention(m){return m>=16?"Tres bien":m>=14?"Bien":m>=12?"Assez bien":m>=10?"Passable":"Insuffisant"}
+function appreciation(m){return m>=14?"Tres bon travail, a feliciter.":m>=12?"Bon travail, a encourager.":m>=10?"Peut mieux faire.":"Doit fournir plus d'efforts."}
+function renderBulletinList(){blist.innerHTML=students.map((s,i)=>`<button class="notes" onclick="bulletin(${i})">${s.matricule} ${s.nom}</button>`).join(" ")}
+function bulletin(i){
+ let s=students[i],m=moyenne(s),rang=[...students].sort((a,b)=>moyenne(b)-moyenne(a)).indexOf(s)+1;
+ document.getElementById("bulletin").innerHTML=`<div class="bulletin">
+ <div class="side"><h2 class="gold">EC</h2><h2>ECOLE<br>LA BELLE MERE</h2><p>IRE : Conakry<br>DSEE : Ratoma<br>2026-2027</p>
+ <div class="moy">MOYENNE<h1>${m.toFixed(2)}</h1>/ 20</div><h3 class="gold">RANG ${rang} / ${students.length}</h3><h3>MENTION ${mention(m).toUpperCase()}</h3></div>
+ <div class="right"><h1>BULLETIN DE NOTES</h1><p>1er Semestre</p>
+ <p><b>Eleve :</b> ${s.nom} ${s.prenom}<br><b>Classe :</b> ${s.classe}<br><b>Matricule :</b> ${s.matricule}</p>
+ <table><tr><th>Matiere</th><th>Coef</th><th>Cours</th><th>Compo</th><th>Moyenne</th></tr>
+ ${SUBJECTS.map(([mat,coef])=>{let n=s.notes[mat]||[0,0];return `<tr><td>${mat}</td><td>${coef}</td><td>${n[0]}</td><td>${n[1]}</td><td><b>${((n[0]+n[1])/2).toFixed(2)}</b></td></tr>`}).join("")}
+ </table><p><b>Appreciation :</b> ${appreciation(m)}</p>
+ <p>Conakry, le ${new Date().toLocaleDateString("fr-FR")}</p>
+ <div style="display:flex;justify-content:space-between;margin-top:50px"><b>Le Directeur des Etudes<br><br>TAMPON</b><b>Le Professeur Principal</b></div>
+ </div></div>`;
+}
+function stats(){alert("Eleves inscrits : "+students.length)}
+</script>
 </body>
 </html>
