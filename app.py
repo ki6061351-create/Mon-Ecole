@@ -6,7 +6,7 @@ def db():
  c=sqlite3.connect("ecole.db");c.row_factory=sqlite3.Row;return c
 def init():
  c=db()
- c.execute("CREATE TABLE IF NOT EXISTS ecoles(id INTEGER PRIMARY KEY,nom TEXT,directeur TEXT,tel TEXT,ville TEXT,mdp TEXT,type_ecole TEXT DEFAULT 'Mixte',email TEXT DEFAULT '',logo TEXT DEFAULT '',ire TEXT DEFAULT '',dsee TEXT DEFAULT '',pdg_identifiant TEXT DEFAULT '')")
+ c.execute("CREATE TABLE IF NOT EXISTS ecoles(id INTEGER PRIMARY KEY,nom TEXT,directeur TEXT,tel TEXT,ville TEXT,mdp TEXT,type_ecole TEXT DEFAULT 'Mixte',email TEXT DEFAULT '',logo TEXT DEFAULT '',ire TEXT DEFAULT '',dsee TEXT DEFAULT '',pdg_identifiant TEXT DEFAULT '',code_ecole TEXT DEFAULT '')")
  c.execute("CREATE TABLE IF NOT EXISTS eleves(id INTEGER PRIMARY KEY,ecole INTEGER,nom TEXT,prenom TEXT,classe TEXT,parent TEXT,tel TEXT,total INTEGER,paye INTEGER,matricule TEXT DEFAULT '',mdp TEXT DEFAULT '1234')")
  c.execute("CREATE TABLE IF NOT EXISTS profs(id INTEGER PRIMARY KEY,ecole INTEGER,nom TEXT,prenom TEXT,matiere TEXT,tel TEXT,classe TEXT,cycle TEXT)")
  c.execute("CREATE TABLE IF NOT EXISTS notes(id INTEGER PRIMARY KEY,ecole INTEGER,eleve INTEGER,matiere TEXT,note REAL,type_note TEXT DEFAULT 'cours')")
@@ -15,7 +15,7 @@ def init():
  c.execute("CREATE TABLE IF NOT EXISTS paiements_mois(id INTEGER PRIMARY KEY,ecole INTEGER,eleve INTEGER,mois TEXT,montant INTEGER,date TEXT)")
  c.execute("CREATE TABLE IF NOT EXISTS demandes_paiement(id INTEGER PRIMARY KEY,ecole INTEGER,nom_ecole TEXT,montant INTEGER,code TEXT,tel_envoyeur TEXT,statut TEXT,date TEXT)")
  c.execute("CREATE TABLE IF NOT EXISTS archives(id INTEGER PRIMARY KEY,ecole INTEGER,annee TEXT,titre TEXT,contenu TEXT,date TEXT)")
- for s in ["ALTER TABLE eleves ADD COLUMN matricule TEXT DEFAULT ''","ALTER TABLE eleves ADD COLUMN mdp TEXT DEFAULT '1234'","ALTER TABLE ecoles ADD COLUMN type_ecole TEXT DEFAULT 'Mixte'","ALTER TABLE ecoles ADD COLUMN email TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN logo TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN ire TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN dsee TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN pdg_identifiant TEXT DEFAULT ''","ALTER TABLE notes ADD COLUMN type_note TEXT DEFAULT 'cours'","ALTER TABLE users ADD COLUMN prof_classe TEXT DEFAULT ''","ALTER TABLE users ADD COLUMN prof_matiere TEXT DEFAULT ''","ALTER TABLE users ADD COLUMN prof_cycle TEXT DEFAULT ''","ALTER TABLE profs ADD COLUMN prenom TEXT DEFAULT ''","ALTER TABLE profs ADD COLUMN cycle TEXT DEFAULT ''","ALTER TABLE profs ADD COLUMN tel TEXT DEFAULT ''"]:
+ for s in ["ALTER TABLE eleves ADD COLUMN matricule TEXT DEFAULT ''","ALTER TABLE eleves ADD COLUMN mdp TEXT DEFAULT '1234'","ALTER TABLE ecoles ADD COLUMN type_ecole TEXT DEFAULT 'Mixte'","ALTER TABLE ecoles ADD COLUMN email TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN logo TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN ire TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN dsee TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN pdg_identifiant TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN code_ecole TEXT DEFAULT ''","ALTER TABLE notes ADD COLUMN type_note TEXT DEFAULT 'cours'","ALTER TABLE users ADD COLUMN prof_classe TEXT DEFAULT ''","ALTER TABLE users ADD COLUMN prof_matiere TEXT DEFAULT ''","ALTER TABLE users ADD COLUMN prof_cycle TEXT DEFAULT ''","ALTER TABLE profs ADD COLUMN prenom TEXT DEFAULT ''","ALTER TABLE profs ADD COLUMN cycle TEXT DEFAULT ''","ALTER TABLE profs ADD COLUMN tel TEXT DEFAULT ''"]:
   try:c.execute(s)
   except:pass
  c.commit();c.close()
@@ -33,6 +33,7 @@ def gen_matricule(c,eid,nom):
 def safe(r,k,d=""):
  try:return r[k] if r and k in r.keys() and r[k] is not None else d
  except:return d
+def code_ecole_de(e):return safe(e,"code_ecole","") or (e["mdp"] if e else "1234") or "1234"
 def logo_data_url():
  f=request.files.get("logo_file")
  if f and f.filename:
@@ -137,19 +138,19 @@ def home():return "<meta name='viewport' content='width=device-width,initial-sca
 @app.route("/inscrire-ecole",methods=["GET","POST"])
 def inscrire_ecole():
  if request.method=="POST":
-  ident=(request.form.get("pdg_identifiant") or "").strip().upper() or gen_pdg(request.form.get("nom"));c=db();cur=c.execute("INSERT INTO ecoles(nom,directeur,tel,ville,mdp,type_ecole,email,logo,ire,dsee,pdg_identifiant) VALUES(?,?,?,?,?,?,?,?,?,?,?)",(request.form.get("nom") or "",request.form.get("directeur") or "",request.form.get("tel") or "",request.form.get("ville") or "",request.form.get("mdp") or "1234",request.form.get("type_ecole") or "Mixte",request.form.get("email") or "",logo_data_url(),request.form.get("ire") or "",request.form.get("dsee") or "",ident));eid=cur.lastrowid;c.commit();c.close();return redirect(f"/identifiant-pdg/{eid}")
- return render_template_string(S+"<div class=b><h2>Creer mon ecole</h2><form method=POST enctype='multipart/form-data'><input name=nom placeholder='Nom ecole' required><input name=directeur placeholder='Fondateur / PDG' required><input name=pdg_identifiant placeholder='Identifiant PDG ex PDG-KABA' required><input type=password name=mdp placeholder='Mot de passe PDG' required><input name=tel placeholder='Tel' required><input name=ville placeholder='Ville'><input name=email placeholder='Email'><input type=file name=logo_file accept='image/*'><input name=ire placeholder='IRE/DPE'><input name=dsee placeholder='DSEE'><select name=type_ecole><option value='Primaire'>Primaire</option><option value='Primaire-College'>Primaire/College</option><option value='Mixte' selected>Mixte</option></select><button>CREER MON ECOLE</button></form></div>")
+  ident=(request.form.get("pdg_identifiant") or "").strip().upper() or gen_pdg(request.form.get("nom"));c=db();cur=c.execute("INSERT INTO ecoles(nom,directeur,tel,ville,mdp,type_ecole,email,logo,ire,dsee,pdg_identifiant,code_ecole) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",(request.form.get("nom") or "",request.form.get("directeur") or "",request.form.get("tel") or "",request.form.get("ville") or "",request.form.get("mdp") or "1234",request.form.get("type_ecole") or "Mixte",request.form.get("email") or "",logo_data_url(),request.form.get("ire") or "",request.form.get("dsee") or "",ident,request.form.get("code_ecole") or "1234"));eid=cur.lastrowid;c.commit();c.close();return redirect(f"/identifiant-pdg/{eid}")
+ return render_template_string(S+"<div class=b><h2>Creer mon ecole</h2><form method=POST enctype='multipart/form-data'><input name=nom placeholder='Nom ecole' required><input name=directeur placeholder='Fondateur / PDG' required><input name=pdg_identifiant placeholder='Identifiant PDG ex PDG-KABA' required><input type=password name=mdp placeholder='Mot de passe PRIVE du Fondateur' required><input name=code_ecole placeholder='Code ecole pour le personnel' required><input name=tel placeholder='Tel' required><input name=ville placeholder='Ville'><input name=email placeholder='Email'><input type=file name=logo_file accept='image/*'><input name=ire placeholder='IRE/DPE'><input name=dsee placeholder='DSEE'><select name=type_ecole><option value='Primaire'>Primaire</option><option value='Primaire-College'>Primaire/College</option><option value='Mixte' selected>Mixte</option></select><button>CREER MON ECOLE</button></form></div>")
 @app.route("/identifiant-pdg/<int:eid>",methods=["GET","POST"])
 def ident_pdg(eid):
  c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();msg=""
  if not e:c.close();return redirect("/")
  if request.method=="POST":
-  ident=(request.form.get("pdg_identifiant") or "").strip().upper();mdp=request.form.get("mdp") or ""
-  if request.form.get("ancien")!=(e["mdp"] or "1234"):msg="<p style='color:red'>Ancien faux</p>"
-  elif not ident or len(mdp)<4 or mdp!=request.form.get("mdp2"):msg="<p style='color:red'>Erreur</p>"
-  else:c.execute("UPDATE ecoles SET pdg_identifiant=?,mdp=? WHERE id=?",(ident,mdp,eid));c.commit();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();msg="<p style='color:green'>✅ Enregistre</p>"
+  ident=(request.form.get("pdg_identifiant") or "").strip().upper();mdp=request.form.get("mdp") or "";code=request.form.get("code_ecole") or code_ecole_de(e)
+  if request.form.get("ancien")!=(e["mdp"] or "1234"):msg="<p style='color:red'>Ancien mot de passe prive faux</p>"
+  elif not ident or (mdp and (len(mdp)<4 or mdp!=request.form.get("mdp2"))):msg="<p style='color:red'>Erreur</p>"
+  else:c.execute("UPDATE ecoles SET pdg_identifiant=?,mdp=?,code_ecole=? WHERE id=?",(ident,mdp or e["mdp"],code,eid));c.commit();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();msg="<p style='color:green'>✅ Enregistre</p>"
  if not safe(e,"pdg_identifiant",""):c.execute("UPDATE ecoles SET pdg_identifiant=? WHERE id=?",(gen_pdg(e["nom"]),eid));c.commit();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
- c.close();return render_template_string(S+f"<div class=b><h2>💼 Compte PDG</h2><p>{e['directeur']} - {e['nom']}</p><h1 style='text-align:center;color:#ef6c00'>{safe(e,'pdg_identifiant','')}</h1>{msg}<form method=POST><input name=pdg_identifiant placeholder='Nouvel identifiant PDG' required><input type=password name=ancien placeholder='Ancien mot de passe' required><input type=password name=mdp placeholder='Nouveau mot de passe' required><input type=password name=mdp2 placeholder='Confirmer' required><button>ENREGISTRER</button></form><a class=btn href=/connexion/{eid}>ENTRER</a><a href=/dash/{eid}?role=pdg>Retour</a></div>")
+ c.close();return render_template_string(S+f"<div class=b><h2>💼 Compte Fondateur PRIVE</h2><p>{e['directeur']} - {e['nom']}</p><h1 style='text-align:center;color:#ef6c00'>{safe(e,'pdg_identifiant','')}</h1><p>Code ecole personnel : <b>{code_ecole_de(e)}</b></p>{msg}<form method=POST><input name=pdg_identifiant value='{safe(e,'pdg_identifiant','')}' required><input name=code_ecole value='{code_ecole_de(e)}' placeholder='Code ecole'><input type=password name=ancien placeholder='Ancien mot de passe PRIVE' required><input type=password name=mdp placeholder='Nouveau prive (vide=garder)'><input type=password name=mdp2 placeholder='Confirmer nouveau prive'><button>ENREGISTRER</button></form><a class=btn href=/connexion/{eid}>ENTRER</a><a href=/dash/{eid}?role=pdg>Retour</a></div>")
 @app.route("/changer-logo/<int:eid>",methods=["GET","POST"])
 def changer_logo(eid):
  c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
@@ -170,8 +171,8 @@ def connexion(eid):
  c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();msg=""
  if not e:c.close();return redirect("/liste")
  if request.method=="POST":
-  if (request.form.get("mdp") or "")==(e["mdp"] or "1234"):c.close();return redirect(f"/choisir-role/{eid}")
-  msg="<p style='color:red'>Faux</p>"
+  if (request.form.get("mdp") or "")==code_ecole_de(e):c.close();return redirect(f"/choisir-role/{eid}")
+  msg="<p style='color:red'>Code ecole faux</p>"
  lh=logo_html(e,90);c.close();return render_template_string(S+f"<div class=b><h2>{lh}<br>{e['nom']}</h2>{msg}<form method=POST><input type=password name=mdp placeholder='Code de l ecole' required><button>ENTRER</button></form><a class=btn style='background:#ef6c00' href=/oublie-mdp-ecole/{eid}>Mot de passe oublie ?</a><a href=/liste>Retour</a></div>")
 @app.route("/oublie-mdp-ecole/<int:eid>",methods=["GET","POST"])
 def oublie(eid):
@@ -179,22 +180,23 @@ def oublie(eid):
  if request.method=="POST":
   if request.form.get("code")!="PDG271108":msg="<p style='color:red'>Code faux, appelle le PDG : 623 96 27 90</p>"
   elif len(request.form.get("mdp1") or "")<4 or request.form.get("mdp1")!=request.form.get("mdp2"):msg="<p style='color:red'>Erreur</p>"
+  elif request.form.get("quoi")=="ecole":c.execute("UPDATE ecoles SET code_ecole=? WHERE id=?",(request.form.get("mdp1"),eid));c.commit();c.close();return redirect(f"/connexion/{eid}")
   else:c.execute("UPDATE ecoles SET mdp=? WHERE id=?",(request.form.get("mdp1"),eid));c.commit();c.close();return redirect(f"/connexion/{eid}")
- c.close();return render_template_string(S+f"<div class=b><h2>Mot de passe oublie</h2><p>{e['nom'] if e else ''}</p><p>Appelle le PDG au <b>623 96 27 90</b> pour recevoir le code.</p>{msg}<form method=POST><input name=code placeholder='Code donne par le PDG' required><input type=password name=mdp1 placeholder='Nouveau mot de passe' required><input type=password name=mdp2 placeholder='Confirmer' required><button>REINITIALISER</button></form><a href=/connexion/{eid}>Retour</a></div>")
+ c.close();return render_template_string(S+f"<div class=b><h2>Mot de passe oublie</h2><p>{e['nom'] if e else ''}</p><p>Appelle le PDG au <b>623 96 27 90</b> pour recevoir le code.</p>{msg}<form method=POST><select name=quoi><option value='pdg'>Mot de passe PRIVE Fondateur</option><option value='ecole'>Code ecole personnel</option></select><input name=code placeholder='Code donne par le PDG' required><input type=password name=mdp1 placeholder='Nouveau' required><input type=password name=mdp2 placeholder='Confirmer' required><button>REINITIALISER</button></form><a href=/connexion/{eid}>Retour</a></div>")
 @app.route("/parametres/<int:eid>/<role>",methods=["GET","POST"])
 def parametres(eid,role):
  c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();msg=""
  if request.method=="POST":
   p1=request.form.get("mdp1") or ""
   if role=="pdg" and request.form.get("ancien")==(e["mdp"] or "1234"):
-   ident=(request.form.get("pdg_identifiant") or "").strip().upper() or safe(e,"pdg_identifiant","")
+   ident=(request.form.get("pdg_identifiant") or "").strip().upper() or safe(e,"pdg_identifiant","");code=request.form.get("code_ecole") or code_ecole_de(e)
    if p1 and (len(p1)<4 or p1!=request.form.get("mdp2")):msg="<p style='color:red'>Erreur</p>"
-   else:c.execute("UPDATE ecoles SET pdg_identifiant=?,mdp=? WHERE id=?",(ident,p1 or e["mdp"],eid));c.commit();c.close();return redirect(f"/identifiant-pdg/{eid}")
+   else:c.execute("UPDATE ecoles SET pdg_identifiant=?,mdp=?,code_ecole=? WHERE id=?",(ident,p1 or e["mdp"],code,eid));c.commit();c.close();return redirect(f"/identifiant-pdg/{eid}")
   u=c.execute("SELECT * FROM users WHERE ecole=? AND role=? AND identifiant=?",(eid,role,(request.form.get("identifiant") or "").strip().upper())).fetchone() if role!="pdg" else None
   if u and request.form.get("ancien")==(u["mdp"] or "") and len(p1)>=4 and p1==request.form.get("mdp2"):c.execute("UPDATE users SET mdp=? WHERE id=?",(p1,u["id"]));c.commit();c.close();return redirect(f"/dash/{eid}?role={role}")
   if not msg:msg="<p style='color:red'>Erreur</p>"
  c.close()
- if role=="pdg":return render_template_string(S+f"<div class=b><h2>⚙️ Parametres PDG</h2><p>Identifiant : <b>{safe(e,'pdg_identifiant','')}</b></p>{msg}<form method=POST><input name=pdg_identifiant value='{safe(e,'pdg_identifiant','')}'><input type=password name=ancien placeholder='Ancien mot de passe' required><input type=password name=mdp1 placeholder='Nouveau (vide=garder)'><input type=password name=mdp2 placeholder='Confirmer'><button>CHANGER</button></form><a href=/dash/{eid}?role=pdg>Retour</a></div>")
+ if role=="pdg":return render_template_string(S+f"<div class=b><h2>⚙️ Parametres Fondateur PRIVE</h2><p>Identifiant : <b>{safe(e,'pdg_identifiant','')}</b><br>Code ecole : <b>{code_ecole_de(e)}</b></p>{msg}<form method=POST><input name=pdg_identifiant value='{safe(e,'pdg_identifiant','')}'><input name=code_ecole value='{code_ecole_de(e)}' placeholder='Code ecole personnel'><input type=password name=ancien placeholder='Ancien mot de passe PRIVE' required><input type=password name=mdp1 placeholder='Nouveau prive (vide=garder)'><input type=password name=mdp2 placeholder='Confirmer'><button>CHANGER</button></form><a href=/dash/{eid}?role=pdg>Retour</a></div>")
  return render_template_string(S+f"<div class=b><h2>Parametres {role}</h2>{msg}<form method=POST><input name=identifiant required><input type=password name=ancien required><input type=password name=mdp1 required><input type=password name=mdp2 required><button>CHANGER</button></form></div>")
 @app.route("/choisir-role/<int:eid>")
 def choisir(eid):
@@ -209,12 +211,11 @@ def login_role(eid,role):
   if role=="pdg":
    vrai=safe(e,"pdg_identifiant","")
    if vrai and ident==vrai.upper() and (request.form.get("mdp") or "")==(e["mdp"] or "1234"):c.close();return redirect(f"/dash/{eid}?role=pdg")
-   if not vrai and (request.form.get("mdp") or "")==(e["mdp"] or "1234"):c.close();return redirect(f"/identifiant-pdg/{eid}")
   u=c.execute("SELECT * FROM users WHERE ecole=? AND role=? AND identifiant=?",(eid,role,ident)).fetchone() if role!="pdg" else None
   if u and not u["mdp"]:c.close();return redirect(f"/creer-mdp/{u['id']}")
   if u and u["mdp"]==(request.form.get("mdp") or ""):c.close();return redirect(f"/dash-prof/{eid}/{u['id']}") if role=="prof" else redirect(f"/dash/{eid}?role={role}")
   msg="<p style='color:red'>Identifiant ou mot de passe faux</p>"
- c.close();return render_template_string(S+f"<div class=b><h2>{role.upper()}</h2>{msg}<form method=POST><input name=identifiant placeholder='Identifiant' required><input type=password name=mdp placeholder='Mot de passe' required><button>ENTRER</button></form><a class=btn style='background:#ef6c00' href=/oublie-mdp-ecole/{eid}>Mot de passe oublie ?</a><a href=/choisir-role/{eid}>Retour</a></div>")
+ c.close();titre="FONDATEUR - mot de passe prive" if role=="pdg" else role.upper();return render_template_string(S+f"<div class=b><h2>{titre}</h2>{msg}<form method=POST><input name=identifiant placeholder='Identifiant' required><input type=password name=mdp placeholder='Mot de passe' required><button>ENTRER</button></form><a class=btn style='background:#ef6c00' href=/oublie-mdp-ecole/{eid}>Mot de passe oublie ?</a><a href=/choisir-role/{eid}>Retour</a></div>")
 def inscrire_user(eid,role):
  if request.method=="POST":
   c=db();cur=c.execute("INSERT INTO users(ecole,nom,prenom,tel,role,identifiant,mdp) VALUES(?,?,?,?,?,?,?)",(eid,request.form.get("nom") or "",request.form.get("prenom") or "",request.form.get("tel") or "",role,gen_identifiant(request.form.get("nom")),""));uid=cur.lastrowid;c.commit();c.close();return redirect(f"/identifiant-cree/{uid}")
@@ -243,13 +244,10 @@ def creer_mdp(uid):
  c.close();return render_template_string(S+f"<div class=b><h2>{u['identifiant']}</h2>{msg}<form method=POST><input type=password name=mdp1 required><input type=password name=mdp2 required><button>TERMINER</button></form></div>")
 @app.route("/utilisateurs/<int:eid>")
 def utilisateurs(eid):
- c=db();ec=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();rows=c.execute("SELECT * FROM users WHERE ecole=?",(eid,)).fetchall();els=c.execute("SELECT * FROM eleves WHERE ecole=?",(eid,)).fetchall();c.close();h=f"<div class=b><h2>Utilisateurs</h2><p><b>PDG</b> {safe(ec,'pdg_identifiant','')}</p><a class=btn href=/identifiant-pdg/{eid}>IDENTIFIANT PDG</a>"
+ c=db();ec=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();rows=c.execute("SELECT * FROM users WHERE ecole=?",(eid,)).fetchall();els=c.execute("SELECT * FROM eleves WHERE ecole=?",(eid,)).fetchall();c.close();h=f"<div class=b><h2>Utilisateurs</h2><p><b>Fondateur</b> {safe(ec,'pdg_identifiant','')} - mot de passe prive</p><a class=btn href=/identifiant-pdg/{eid}>COMPTE FONDATEUR</a>"
  for u in rows:h+=f"<p><b>{u['nom']} {u['prenom']}</b> {u['role']} {u['identifiant']}</p><a class=btn style='background:red' href='/reset-mdp/{u['id']}'>REINITIALISER</a>"
- h+="<h3>Eleves</h3>"+"".join(f"<p><b>{el['nom']} {el['prenom']}</b> {safe(el,'matricule','')}</p><a class=btn style='background:#7b1fa2' href='/reset-mdp-eleve/{el['id']}'>RESET ELEVE 1234</a>" for el in els)
+ h+="<h3>Eleves</h3>"+"".join(f"<p><b>{el['nom']} {el['prenom']}</b> {safe(el,'matricule','')}</p>" for el in els)
  return render_template_string(S+h+f"<a href=/dash/{eid}?role=pdg>Retour</a></div>")
-@app.route("/reset-mdp-eleve/<int:elid>")
-def reset_eleve(elid):
- c=db();el=c.execute("SELECT * FROM eleves WHERE id=?",(elid,)).fetchone();c.execute("UPDATE eleves SET mdp='1234' WHERE id=?",(elid,));c.commit();c.close();return redirect(f"/utilisateurs/{el['ecole']}") if el else redirect("/")
 @app.route("/reset-mdp/<int:uid>",methods=["GET","POST"])
 def reset_mdp(uid):
  c=db();u=c.execute("SELECT * FROM users WHERE id=?",(uid,)).fetchone()
@@ -291,7 +289,7 @@ def dash(eid):
  if role in ["pdg","directeur"]:h+=btn(f"/inscrire-prof/{eid}","+ INSCRIRE UN PROF")
  if role in ["pdg","directeur"]:h+="<div style='background:#e3f2fd;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>1 - DIRECTEUR</h3>"+btn(f"/eleves/{eid}?role={role}","Voir Eleves par Classe")+btn(f"/profs/{eid}?role={role}","Voir Profs par Classe")+btn(f"/resultats/{eid}?role={role}","Resultats")+btn(f"/classement/{eid}?role={role}","🏆 Classement","#7b1fa2")+btn(f"/bulletins/{eid}?role={role}","Bulletins par Classe")+btn(f"/archives/{eid}?role={role}","📁 ARCHIVES","#795548")+"</div>"
  if role in ["pdg","comptable"]:h+="<div style='background:#e8f5e9;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>2 - COMPTABLE</h3>"+btn(f"/paiements/{eid}?role={role}","Gerer Paiements Oct-Juin","#2e7d32")+btn(f"/recus/{eid}?role={role}","Recus")+btn(f"/retards/{eid}?role={role}",f"Retards ({ret})")+btn(f"/eleve/{eid}?role={role}","+ Inscrire un eleve")+btn(f"/archives/{eid}?role={role}","📁 ARCHIVES Paiements","#795548")+"</div>"
- if role=="pdg":h+=f"<div style='background:#fff3e0;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>3 - PDG / FONDATEUR</h3><p>Identifiant PDG : <b>{safe(e,'pdg_identifiant','')}</b></p>"+btn(f"/archives/{eid}?role=pdg","📁 ARCHIVES","#795548")+btn(f"/identifiant-pdg/{eid}","💼 Identifiant + Mot de passe PDG","#ef6c00")+btn(f"/changer-logo/{eid}","🖼️ Changer Logo","#009688")+btn(f"/inscrire-directeur/{eid}","+ Directeur","#ef6c00")+btn(f"/inscrire-comptable/{eid}","+ Comptable","#ef6c00")+btn(f"/inscrire-prof/{eid}","+ Professeur","#7b1fa2")+btn(f"/utilisateurs/{eid}","👥 Utilisateurs + Eleves","#333")+btn(f"/demandes-paiement/{eid}","💰 Demandes Paiement VALIDER","red")+btn(f"/abonnement/{eid}","Voir Abonnement")+btn(f"/statistiques/{eid}","Statistiques")+"</div>"
+ if role=="pdg":h+=f"<div style='background:#fff3e0;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>3 - PDG / FONDATEUR</h3><p>Identifiant PDG : <b>{safe(e,'pdg_identifiant','')}</b><br>Code ecole : <b>{code_ecole_de(e)}</b></p>"+btn(f"/archives/{eid}?role=pdg","📁 ARCHIVES","#795548")+btn(f"/identifiant-pdg/{eid}","💼 Compte Fondateur PRIVE","#ef6c00")+btn(f"/changer-logo/{eid}","🖼️ Changer Logo","#009688")+btn(f"/inscrire-directeur/{eid}","+ Directeur","#ef6c00")+btn(f"/inscrire-comptable/{eid}","+ Comptable","#ef6c00")+btn(f"/inscrire-prof/{eid}","+ Professeur","#7b1fa2")+btn(f"/utilisateurs/{eid}","👥 Utilisateurs","#333")+btn(f"/demandes-paiement/{eid}","💰 Demandes Paiement VALIDER","red")+btn(f"/abonnement/{eid}","Voir Abonnement")+btn(f"/statistiques/{eid}","Statistiques")+"</div>"
  return h+btn(f"/parametres/{eid}/{role}","⚙️ Parametres","#333")+btn(f"/choisir-role/{eid}","Changer d'utilisateur","#666")+btn("/logout","Deconnexion","red")+"</div>"
 @app.route("/eleves/<int:eid>")
 def eleves_liste(eid):
@@ -326,7 +324,7 @@ def eleve(eid):
  role=request.args.get("role","pdg");c=db();e0=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();c.close();opts="".join(f"<option>{x}</option>" for x in classes_pour_ecole(e0))
  if request.method=="POST":
   cl=(request.form.get("classe") or "")+(request.form.get("salle") or "");c=db();mat=gen_matricule(c,eid,e0["nom"] if e0 else "ECOLE");cur=c.execute("INSERT INTO eleves(ecole,nom,prenom,classe,parent,tel,total,paye,matricule,mdp) VALUES(?,?,?,?,?,?,?,?,?,?)",(eid,request.form.get("nom"),request.form.get("prenom"),cl,request.form.get("parent"),request.form.get("tel"),num(request.form.get("total")),num(request.form.get("paye")),mat,request.form.get("mdp") or "1234"));elid=cur.lastrowid;c.commit();c.close();return redirect(f"/eleve-cree/{elid}")
- return render_template_string(S+f"<div class=b><h2>Inscrire eleve</h2><form method=POST><input name=nom placeholder='Nom' required><input name=prenom placeholder='Prenom' required><select name=classe>{opts}</select><select name=salle>{SALLE}</select><input name=parent placeholder='Parent' required><input name=tel placeholder='Tel parent' required><input name=total placeholder='Frais total'><input name=paye placeholder='Paye'><input name=mdp placeholder='Mot de passe eleve (1234 si vide)'><button>ENREGISTRER</button></form><a href=/dash/{eid}?role={role}>Retour</a></div>")
+ return render_template_string(S+f"<div class=b><h2>Inscrire eleve</h2><form method=POST><input name=nom placeholder='Nom' required><input name=prenom placeholder='Prenom' required><select name=classe>{opts}</select><select name=salle>{SALLE}</select><input name=parent placeholder='Parent' required><input name=tel placeholder='Tel parent' required><input name=total placeholder='Frais total'><input name=paye placeholder='Paye'><button>ENREGISTRER</button></form><a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/eleve-cree/<int:elid>")
 def eleve_cree(elid):
  c=db();el=c.execute("SELECT * FROM eleves WHERE id=?",(elid,)).fetchone();c.close()
