@@ -14,6 +14,7 @@ def init():
  c.execute("CREATE TABLE IF NOT EXISTS paiements(id INTEGER PRIMARY KEY,ecole INTEGER,eleve INTEGER,montant INTEGER,date TEXT)")
  c.execute("CREATE TABLE IF NOT EXISTS paiements_mois(id INTEGER PRIMARY KEY,ecole INTEGER,eleve INTEGER,mois TEXT,montant INTEGER,date TEXT)")
  c.execute("CREATE TABLE IF NOT EXISTS demandes_paiement(id INTEGER PRIMARY KEY,ecole INTEGER,nom_ecole TEXT,montant INTEGER,code TEXT,tel_envoyeur TEXT,statut TEXT,date TEXT)")
+ c.execute("CREATE TABLE IF NOT EXISTS archives(id INTEGER PRIMARY KEY,ecole INTEGER,annee TEXT,titre TEXT,contenu TEXT,date TEXT)")
  for s in ["ALTER TABLE eleves ADD COLUMN matricule TEXT DEFAULT ''","ALTER TABLE eleves ADD COLUMN mdp TEXT DEFAULT '1234'","ALTER TABLE ecoles ADD COLUMN type_ecole TEXT DEFAULT 'Mixte'","ALTER TABLE ecoles ADD COLUMN email TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN logo TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN ire TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN dsee TEXT DEFAULT ''","ALTER TABLE ecoles ADD COLUMN pdg_identifiant TEXT DEFAULT ''","ALTER TABLE notes ADD COLUMN type_note TEXT DEFAULT 'cours'","ALTER TABLE users ADD COLUMN prof_classe TEXT DEFAULT ''","ALTER TABLE users ADD COLUMN prof_matiere TEXT DEFAULT ''","ALTER TABLE users ADD COLUMN prof_cycle TEXT DEFAULT ''","ALTER TABLE profs ADD COLUMN prenom TEXT DEFAULT ''","ALTER TABLE profs ADD COLUMN cycle TEXT DEFAULT ''","ALTER TABLE profs ADD COLUMN tel TEXT DEFAULT ''"]:
   try:c.execute(s)
   except:pass
@@ -85,7 +86,7 @@ def barre_haut(r):
  try:
   if "text/html" not in r.content_type:return r
   h=r.get_data(as_text=True)
-  m=re.search(r"/(?:dash|dash-prof|eleves|profs|resultats|classement|bulletins|paiements|recus|retards|eleve|utilisateurs|parametres|choisir-role|login-role|inscrire-prof|inscrire-directeur|inscrire-comptable|demandes-paiement|statistiques|abonnement|changer-logo|identifiant-pdg|prof-classe|prof-note)/(\d+)",request.path)
+  m=re.search(r"/(?:dash|dash-prof|eleves|profs|resultats|classement|bulletins|paiements|recus|retards|eleve|utilisateurs|parametres|choisir-role|login-role|inscrire-prof|inscrire-directeur|inscrire-comptable|demandes-paiement|statistiques|abonnement|changer-logo|identifiant-pdg|prof-classe|prof-note|archives|archive)/(\d+)",request.path)
   if m:
    eid=m.group(1)
    barre=f"<div class='barre' style='position:sticky;top:0;z-index:999;background:#122350;padding:10px;display:flex;gap:10px;font-family:Arial'><a href='javascript:history.back()' style='flex:1;background:#0096a0;color:#fff;padding:14px;border-radius:12px;text-align:center;font-weight:bold;text-decoration:none'>&lt; Retour</a><a href='/choisir-role/{eid}' style='flex:2;background:#0096a0;color:#fff;padding:14px;border-radius:12px;text-align:center;font-weight:bold;text-decoration:none'>Changer d'utilisateur</a></div>"
@@ -95,6 +96,29 @@ def barre_haut(r):
  return r
 @app.errorhandler(404)
 def nf(e):return f"<div style='text-align:center;padding:30px'><h2>Page introuvable</h2><p>{request.path}</p><a href='/liste'>Retour</a></div>",404
+@app.route("/archives/<int:eid>",methods=["GET","POST"])
+def archives(eid):
+ role=request.args.get("role","pdg");c=db();ec=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
+ if request.method=="POST" and role in ["pdg","directeur"]:
+  annee=request.form.get("annee") or "2025-2026";els=c.execute("SELECT * FROM eleves WHERE ecole=? ORDER BY classe,nom",(eid,)).fetchall();profs=c.execute("SELECT * FROM profs WHERE ecole=?",(eid,)).fetchall();tot=sum(el["paye"] or 0 for el in els)
+  lignes=[f"ANNEE {annee}",f"ECOLE {ec['nom'] if ec else ''}",f"ELEVES {len(els)}",f"PROFS {len(profs)}",f"PAIEMENTS TOTAL {tot} GNF","","ELEVES:"]
+  for el in els:lignes.append(f"{el['classe']} | {el['nom']} {el['prenom']} | {safe(el,'matricule','')} | Moyenne {moyenne_eleve(c,el['id'],el['classe'])}/{sur_quoi(el['classe'])} | Paye {el['paye']}/{el['total']} GNF")
+  lignes.append("");lignes.append("PROFS:")
+  for p in profs:lignes.append(f"{p['nom']} {safe(p,'prenom','')} | {safe(p,'matiere','')} | {safe(p,'classe','')}")
+  c.execute("INSERT INTO archives(ecole,annee,titre,contenu,date) VALUES(?,?,?,?,?)",(eid,annee,f"Archive {annee} - {len(els)} eleves - {tot} GNF","\n".join(lignes),str(date.today())));c.commit()
+ rows=c.execute("SELECT * FROM archives WHERE ecole=? ORDER BY id DESC",(eid,)).fetchall();c.close()
+ h=f"<div class=b>{logo_html(ec,80)}<h2>📁 ARCHIVES</h2><p>{ec['nom'] if ec else ''} - {role.upper()}</p>"
+ if role in ["pdg","directeur"]:h+="<form method=POST><input name=annee value='2025-2026' required><button style='background:#795548'>ARCHIVER L'ANNEE ACTUELLE</button></form><p>Ca garde eleves, moyennes, paiements et profs. Ca n'efface rien.</p>"
+ if not rows:h+="<p>Aucune archive pour le moment.</p>"
+ for a in rows:h+=f"<a class=btn style='background:#795548' href='/archive/{eid}/{a['id']}?role={role}'>📁 {a['titre']}<br>{a['date']}</a>"
+ return render_template_string(S+h+f"<a href=/dash/{eid}?role={role}>Retour</a></div>")
+@app.route("/archive/<int:eid>/<int:aid>")
+def archive_detail(eid,aid):
+ role=request.args.get("role","pdg");c=db();a=c.execute("SELECT * FROM archives WHERE id=? AND ecole=?",(aid,eid)).fetchone();c.close()
+ if not a:return redirect(f"/archives/{eid}?role={role}")
+ txt=a["contenu"] or ""
+ if role=="comptable":txt="\n".join(x for x in txt.splitlines() if "GNF" in x or x.startswith("ANNEE") or x.startswith("ECOLE"))
+ return render_template_string(S+f"<div class=b><h2>📁 {a['titre']}</h2><pre style='white-space:pre-wrap;font-family:Arial'>{txt}</pre><button onclick='window.print()'>TELECHARGER / IMPRIMER</button><a href=/archives/{eid}?role={role}>Retour Archives</a></div>")
 @app.route("/abonnement")
 @app.route("/abonnement/<int:eid>")
 @app.route("/voir-abonnement/<int:eid>")
@@ -265,9 +289,9 @@ def dash(eid):
  h=f"<meta name='viewport' content='width=device-width,initial-scale=1'><div style='text-align:center;padding:15px;font-family:Arial;max-width:500px;margin:auto'><h1>🎓 KABA EDU</h1>{logo_html(e,90)}<h2>{e['nom']}</h2><p>Bienvenue - {role.upper()}</p><div style='display:flex;gap:10px'><div style='background:#e3f2fd;padding:15px;border-radius:15px;flex:1'><h2>{nb}</h2><p>Eleves</p></div><div style='background:#fff3e0;padding:15px;border-radius:15px;flex:1'><h2>{np}</h2><p>Profs</p></div><div style='background:#e8f5e9;padding:15px;border-radius:15px;flex:1'><h2>{tot} GNF</h2><p>Recettes</p></div></div>"
  if role in ["pdg","comptable"]:h+=btn(f"/eleve/{eid}?role={role}","+ INSCRIRE UN ELEVE","#2e7d32")
  if role in ["pdg","directeur"]:h+=btn(f"/inscrire-prof/{eid}","+ INSCRIRE UN PROF")
- if role in ["pdg","directeur"]:h+="<div style='background:#e3f2fd;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>1 - DIRECTEUR</h3>"+btn(f"/eleves/{eid}?role={role}","Voir Eleves par Classe")+btn(f"/profs/{eid}?role={role}","Voir Profs par Classe")+btn(f"/resultats/{eid}?role={role}","Resultats")+btn(f"/classement/{eid}?role={role}","🏆 Classement","#7b1fa2")+btn(f"/bulletins/{eid}?role={role}","Bulletins par Classe")+"</div>"
- if role in ["pdg","comptable"]:h+="<div style='background:#e8f5e9;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>2 - COMPTABLE</h3>"+btn(f"/paiements/{eid}?role={role}","Gerer Paiements Oct-Juin","#2e7d32")+btn(f"/recus/{eid}?role={role}","Recus")+btn(f"/retards/{eid}?role={role}",f"Retards ({ret})")+btn(f"/eleve/{eid}?role={role}","+ Inscrire un eleve")+"</div>"
- if role=="pdg":h+=f"<div style='background:#fff3e0;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>3 - PDG / FONDATEUR</h3><p>Identifiant PDG : <b>{safe(e,'pdg_identifiant','')}</b></p>"+btn(f"/identifiant-pdg/{eid}","💼 Identifiant + Mot de passe PDG","#ef6c00")+btn(f"/changer-logo/{eid}","🖼️ Changer Logo","#009688")+btn(f"/inscrire-directeur/{eid}","+ Directeur","#ef6c00")+btn(f"/inscrire-comptable/{eid}","+ Comptable","#ef6c00")+btn(f"/inscrire-prof/{eid}","+ Professeur","#7b1fa2")+btn(f"/utilisateurs/{eid}","👥 Utilisateurs + Eleves","#333")+btn(f"/demandes-paiement/{eid}","💰 Demandes Paiement VALIDER","red")+btn(f"/abonnement/{eid}","Voir Abonnement")+btn(f"/statistiques/{eid}","Statistiques")+"</div>"
+ if role in ["pdg","directeur"]:h+="<div style='background:#e3f2fd;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>1 - DIRECTEUR</h3>"+btn(f"/eleves/{eid}?role={role}","Voir Eleves par Classe")+btn(f"/profs/{eid}?role={role}","Voir Profs par Classe")+btn(f"/resultats/{eid}?role={role}","Resultats")+btn(f"/classement/{eid}?role={role}","🏆 Classement","#7b1fa2")+btn(f"/bulletins/{eid}?role={role}","Bulletins par Classe")+btn(f"/archives/{eid}?role={role}","📁 ARCHIVES","#795548")+"</div>"
+ if role in ["pdg","comptable"]:h+="<div style='background:#e8f5e9;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>2 - COMPTABLE</h3>"+btn(f"/paiements/{eid}?role={role}","Gerer Paiements Oct-Juin","#2e7d32")+btn(f"/recus/{eid}?role={role}","Recus")+btn(f"/retards/{eid}?role={role}",f"Retards ({ret})")+btn(f"/eleve/{eid}?role={role}","+ Inscrire un eleve")+btn(f"/archives/{eid}?role={role}","📁 ARCHIVES Paiements","#795548")+"</div>"
+ if role=="pdg":h+=f"<div style='background:#fff3e0;padding:16px;border-radius:15px;margin:12px 0;text-align:left'><h3>3 - PDG / FONDATEUR</h3><p>Identifiant PDG : <b>{safe(e,'pdg_identifiant','')}</b></p>"+btn(f"/archives/{eid}?role=pdg","📁 ARCHIVES","#795548")+btn(f"/identifiant-pdg/{eid}","💼 Identifiant + Mot de passe PDG","#ef6c00")+btn(f"/changer-logo/{eid}","🖼️ Changer Logo","#009688")+btn(f"/inscrire-directeur/{eid}","+ Directeur","#ef6c00")+btn(f"/inscrire-comptable/{eid}","+ Comptable","#ef6c00")+btn(f"/inscrire-prof/{eid}","+ Professeur","#7b1fa2")+btn(f"/utilisateurs/{eid}","👥 Utilisateurs + Eleves","#333")+btn(f"/demandes-paiement/{eid}","💰 Demandes Paiement VALIDER","red")+btn(f"/abonnement/{eid}","Voir Abonnement")+btn(f"/statistiques/{eid}","Statistiques")+"</div>"
  return h+btn(f"/parametres/{eid}/{role}","⚙️ Parametres","#333")+btn(f"/choisir-role/{eid}","Changer d'utilisateur","#666")+btn("/logout","Deconnexion","red")+"</div>"
 @app.route("/eleves/<int:eid>")
 def eleves_liste(eid):
@@ -349,7 +373,7 @@ def stats(eid):
 def sup_ecole(eid):
  if request.method=="POST" and request.form.get("code")=="PDG271108":
   c=db()
-  for t in ["ecoles","eleves","profs","notes","users","paiements","paiements_mois"]:c.execute(f"DELETE FROM {t} WHERE {'id' if t=='ecoles' else 'ecole'}=?",(eid,))
+  for t in ["ecoles","eleves","profs","notes","users","paiements","paiements_mois","archives"]:c.execute(f"DELETE FROM {t} WHERE {'id' if t=='ecoles' else 'ecole'}=?",(eid,))
   c.commit();c.close();return redirect("/liste")
  return render_template_string(S+"<div class=b><h2>Supprimer l'ecole</h2><form method=POST><input type=password name=code placeholder='Code PDG' required><button style='background:red'>SUPPRIMER</button></form><a href=/liste>Retour</a></div>")
 @app.route("/demandes-paiement/<int:eid>")
