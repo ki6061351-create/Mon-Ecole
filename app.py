@@ -397,6 +397,7 @@ def abonnement(eid):
     <p>Cycle : <b>{e['type_ecole']}</b></p>
     <p style="font-size:22px">Prix : <b>{prix:,} GNF / mois</b></p>
     <p>Annee scolaire (9 mois) : <b>{prix*9:,} GNF</b></p>
+    <p style='background:#fff3cd;padding:12px;border-radius:8px'>Etape 1 : Envoyez le montant choisi par Orange Money au <b>623 96 27 90</b><br>Etape 2 : Remplissez le formulaire ci-dessous, puis cliquez Envoyer. Le PDG confirmera votre abonnement.</p>
     <p>Valable jusqu'au : <b>{fin}</b></p>
     {msg}
     <form method="post">
