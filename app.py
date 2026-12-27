@@ -427,9 +427,20 @@ def archives(eid):
  return render_template_string(S+h+f"<a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/supprimer_ecole/<int:eid>",methods=["GET","POST"])
 def sup_ecole(eid):
- c=db()
- for t in ["eleves","profs","notes","users","abonnements","abonnements_mois","archives"]:c.execute(f"DELETE FROM {t} WHERE ecole=?",(eid,))
- c.execute("DELETE FROM ecoles WHERE id=?",(eid,));c.commit();c.close();return redirect("/liste")
+    if request.method=="GET":
+        return """<div style='font-family:Arial;padding:30px;text-align:center'>
+        <h2>⚠️ Supprimer cette école ?</h2>
+        <p>Toutes les données seront perdues : élèves, profs, notes.</p>
+        <form method='post'>
+        <input type='password' name='code' placeholder='Code fondateur' required style='padding:12px;font-size:16px'><br><br>
+        <button style='background:red;color:white;padding:12px 25px;border:0;border-radius:8px'>Supprimer définitivement</button>
+        </form><br><a href='/liste'>Annuler</a></div>"""
+    if request.form.get("code")!="TON_CODE_ICI":
+        return "❌ Code fondateur incorrect. <a href='/liste'>Retour</a>",403
+    c=db()
+    for t in ["eleves","profs","notes","users","abonnements","abonnements_mois","archives"]:c.execute(f"DELETE FROM {t} WHERE ecole=?",(eid,))
+    c.execute("DELETE FROM ecoles WHERE id=?",(eid,));c.commit();c.close()
+    return redirect("/liste")
 
 # ADMIN_PDG
 MOT_DE_PASSE_ADMIN='3110'
