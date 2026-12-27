@@ -110,7 +110,8 @@ def barre_haut(r):
   if "text/html" not in r.content_type:return r
   h=r.get_data(as_text=True);m=re.search(r"/(?:dash|dash-prof|eleves|eleves-masse|profs|resultats|classement|bulletins|abonnements|recus|retards|eleve|utilisateurs|parametres|choisir-role|login-role|inscrire-prof|inscrire-comptable|inscrire-role|statistiques|abonnement|changer-logo|identifiant-pdg|archives)/(\d+)",request.path)
   if m:
-   eid=m.group(1);h=f"<div class='barre' style='position:sticky;top:0;z-index:999;background:#122350;padding:10px;display:flex;gap:10px;font-family:Arial'><a href='javascript:history.back()' style='flex:1;background:#0096a0;color:#fff;padding:14px;border-radius:12px;text-align:center;font-weight:bold;text-decoration:none'>&lt; Retour</a><a href='/choisir-role/{eid}' style='flex:2;background:#0096a0;color:#fff;padding:14px;border-radius:12px;text-align:center;font-weight:bold;text-decoration:none'>Changer d'utilisateur</a></div>"+h
+   eid=m.group(1);h=f"<div class='barre' style='position:sticky;top:0;z-index:999;background:#122350;padding:10px;display:flex;gap:10px;font-family:Arial'><a href='javascript:history.back()' style='flex:1;background:#0096a0;color:#fff;padding:14px;border-radius:12px;text-align:center;font-weight:bold;text-decoration:none'>&lt; Retour</a><a href='/choisir-role/{eid}' style='flex:2;background:#0096a0;color:#fff;padding:14px;border-radius:12px;text-align:center;font-weight:bold;text-decoration:none'>Changer d'utilisateur</a><a href='/cloturer/{eid}' style='flex:2;background:#c0392b;color:#fff;padding:14px;border-radius:12px;text-align:center;font-weight:bold;text-decoration:none'>Clôturer l'année</a></div>"+h
+
   r.set_data(h)
  except:pass
  return r
@@ -228,6 +229,13 @@ def creer_mdp(uid):
   if len(p1)>=4 and p1==request.form.get("mdp2"):c.execute("UPDATE users SET mdp=? WHERE id=?",(p1,uid));c.commit();c.close();return redirect(f"/login-role/{u['ecole']}/{u['role']}")
   msg="<p style='color:red'>Erreur</p>"
  c.close();return render_template_string(S+f"<div class=b><h2>{u['identifiant']}</h2>{msg}<form method=POST><label>Mot de passe</label><input type=password name=mdp1 required><label>Confirmer</label><input type=password name=mdp2 required><button>TERMINER</button></form></div>")
+@app.route("/cloturer/<int:eid>",methods=["GET","POST"])
+def cloturer(eid):
+    c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
+    if not e:c.close();return redirect("/liste")
+    c.close()
+    if request.method=="POST":return redirect(f"/dash/{eid}?role=pdg")
+    return render_template_string(S+f"<div class=b><h2>Clôturer l'année</h2><p><b>{e['nom']}</b></p><p style='color:red'>Attention, cette action clôture l'année scolaire.</p><form method=POST><button style='background:#c0392b'>Oui, clôturer</button></form><br><a class=btn href=/dash/{eid}?role=pdg>Annuler</a></div>")
 @app.route("/dash/<int:eid>")
 def dash(eid):
  role=request.args.get("role","pdg");c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
@@ -397,7 +405,7 @@ def abonnement(eid):
     <p>Cycle : <b>{e['type_ecole']}</b></p>
     <p style="font-size:22px">Prix : <b>{prix:,} GNF / mois</b></p>
     <p>Annee scolaire (9 mois) : <b>{prix*9:,} GNF</b></p>
-    <p style='background:#fff3cd;padding:12px;border-radius:8px'>Etape 1 : Envoyez le montant choisi par Orange Money au <b>623 96 27 90</b><br>Etape 2 : Remplissez le formulaire ci-dessous, puis cliquez Envoyer. Le PDG confirmera votre abonnement.</p>
+    
     <p>Valable jusqu'au : <b>{fin}</b></p>
     {msg}
     <form method="post">
