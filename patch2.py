@@ -1,0 +1,5 @@
+s=open('app.py',encoding='utf-8').read()
+s=s.replace('paiements','abonnements')
+s=s.replace('for q in [','for q in ["CREATE TABLE IF NOT EXISTS abonnements(id INTEGER PRIMARY KEY,ecole_id INTEGER,montant INTEGER,numero TEXT,reference TEXT,statut TEXT,duree INTEGER)",',1)
+open('app.py','w',encoding='utf-8').write(s)
+print('OK patch2')

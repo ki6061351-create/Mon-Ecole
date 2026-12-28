@@ -264,7 +264,7 @@ def dash(eid):
  elif role in ("directeur_primaire","directeur_college","censeur","proviseur"):
   h+=f"<a class=btn href=/profs/{eid}?role={role}>Profs</a><a class=btn href=/notes/{eid}?role={role}>Notes</a><a class=btn href=/classement/{eid}?role={role}>Classement</a><a class=btn href=/bulletins/{eid}?role={role}>Bulletins</a><a class=btn href=/archives/{eid}?role={role}>Archives</a>"
  else:
-  h+=f"<a class=btn href=/eleves/{eid}?role={role}>👨‍🎓 Eleves</a><a class=btn style='background:#ef6c00' href=/eleves-masse/{eid}?role={role}>➕ Inscrire beaucoup d'eleves</a><a class=btn href=/profs/{eid}?role={role}>👨‍🏫 Profs</a><a class=btn href=/resultats/{eid}?role={role}>📝 Notes</a><a class=btn href=/classement/{eid}?role={role}>🏆 Classement</a><a class=btn href=/bulletins/{eid}?role={role}>📄 Bulletins</a><a class=btn href=/abonnements/{eid}?role={role}>💰 Paiements</a><a class=btn href=/recus/{eid}?role={role}>🧾 Recus</a><a class=btn href=/retards/{eid}?role={role}>⚠️ Retards</a><a class=btn href=/archives/{eid}?role={role}>🗄️ Archives</a>"
+  h+=f"<a class=btn href=/archives/{eid}?role={role}>🗄️ Archives</a>"
   if role=="pdg":
    for r in chefs_pour_ecole(e):h+=f"<a class=btn style='background:#1976d2' href=/inscrire-role/{eid}/{r}>➕ {TITRES[r]}</a>"
    h+=f"<a class=btn style='background:#2e7d32' href=/inscrire-comptable/{eid}>➕ Comptable</a><a class=btn style='background:#7b1fa2' href=/inscrire-prof/{eid}>➕ Professeur</a><a class=btn href=/utilisateurs/{eid}?role=pdg>👥 Utilisateurs</a><a class=btn href=/statistiques/{eid}?role=pdg>📊 Statistiques</a><a class=btn href=/abonnement/{eid}>💳 Abonnement</a><a class=btn href=/changer-logo/{eid}>🖼️ Logo</a><a class=btn href=/identifiant-pdg/{eid}>💼 Mon compte Fondateur</a>"
