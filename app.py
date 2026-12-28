@@ -435,7 +435,7 @@ def sup_ecole(eid):
         <input type='password' name='code' placeholder='Code fondateur' required style='padding:12px;font-size:16px'><br><br>
         <button style='background:red;color:white;padding:12px 25px;border:0;border-radius:8px'>Supprimer définitivement</button>
         </form><br><a href='/liste'>Annuler</a></div>"""
-    if request.form.get("code")!="TON_CODE_ICI":
+    if request.form.get("code")!="PDG271108":
         return "❌ Code fondateur incorrect. <a href='/liste'>Retour</a>",403
     c=db()
     for t in ["eleves","profs","notes","users","abonnements","abonnements_mois","archives"]:c.execute(f"DELETE FROM {t} WHERE ecole=?",(eid,))
