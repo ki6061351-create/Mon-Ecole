@@ -375,9 +375,10 @@ def abonnements(eid):
  role=request.args.get("role","pdg");c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();cls=scope_classes(e,role)
  if request.method=="POST":
   el=c.execute("SELECT * FROM eleves WHERE id=?",(request.form.get("eleve"),)).fetchone();mont=num(request.form.get("montant"))
-  if el and mont>0:c.execute("INSERT INTO abonnements_mois(ecole,eleve,mois,montant,date) VALUES(?,?,?,?,?)",(eid,el["id"],request.form.get("mois") or "",mont,str(date.today())));c.execute("INSERT INTO abonnements(ecole,eleve,montant,date) VALUES(?,?,?,?)",(eid,el["id"],mont,str(date.today())));c.execute("UPDATE eleves SET paye=? WHERE id=?",(num(el["paye"])+mont,el["id"]));c.commit()
-    els=[x for x in c.execute("SELECT * FROM eleves WHERE ecole=? ORDER BY classe,nom",(eid,)).fetchall() if dans_scope(x["classe"],cls)];pays=c.execute("SELECT * FROM abonnements_mois WHERE ecole=? ORDER BY id DESC LIMIT 30",(eid,)).fetchall();c.close()
- classes=sorted(set(x["classe"] for x in els if x["classe"]));classe=request.args.get("classe","")
+    if el and mont>0:c.execute("INSERT INTO abonnements_mois(ecole,eleve,mois,montant,date) VALUES(?,?,?,?,?)",(eid,el["id"],request.form.get("mois") or "",mont,str(date.today())));c.execute("INSERT INTO abonnements(ecole,eleve,montant,date) VALUES(?,?,?,?)",(eid,el["id"],mont,str(date.today())));c.execute("UPDATE eleves SET paye=? WHERE id=?",(num(el["paye"])+mont,el["id"]));c.commit()
+ els=[x for x in c.execute("SELECT * FROM eleves WHERE ecole=? ORDER BY classe,nom",(eid,)).fetchall() if dans_scope(x["classe"],cls)];pays=c.execute("SELECT * FROM abonnements_mois WHERE ecole=? ORDER BY id DESC LIMIT 30",(eid,)).fetchall();c.close()
+ classes=sorted(set(
+x["classe"] for x in els if x["classe"]));classe=request.args.get("classe","")
  if classe:els=[x for x in els if x["classe"]==classe]
  copts="".join(f"<option {'selected' if k==classe else ''}>{k}</option>" for k in classes);opts="".join(f"<option value='{x['id']}'>{x['nom']} {x['prenom']} - {x['classe']} (reste {num(x['total'])-num(x['paye'])})</option>" for x in els);mopts="".join(f"<option>{m}</option>" for m in MOIS_ANNEE)
  h=f"<div class=b><h2>Paiements</h2><form method=GET><input type=hidden name=role value={role}><label>Classe</label><select name=classe onchange='this.form.submit()'><option value=''>Choisir une classe</option>{copts}</select></form><form method=POST><label>Eleve</label><select name=eleve required><option value=''>Choisir un eleve</option>{opts}</select><label>Mois</label><select name=mois>{mopts}</select><label>Montant verse (GNF)</label><input name=montant type=number required><button>Enregistrer</button></form></div>"
