@@ -359,8 +359,8 @@ def classement(eid):
 def bulletins(eid):
  role=request.args.get("role","pdg");c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();cls=scope_classes(e,role);rows=[x for x in c.execute("SELECT * FROM eleves WHERE ecole=? ORDER BY classe,nom",(eid,)).fetchall() if dans_scope(x["classe"],cls)];c.close();h="<div class=b><h2>Bulletins</h2>";cur=""
  for x in rows:
-  if x["classe"]!=cur:cur=x["classe"];h+=f"<h3 class=classe>{cur}</h3>"
-  h+=f"<p><b>{x['nom']} {x['prenom']}</b> <a class=btn href=/bulletin/{x['id']}?role={role}>BULLETIN</a></p>"
+   if x["classe"]!=cur:cur=x["classe"];h+=f"<h3 class=classe>{cur} <a class=btn href='/bulletins_classe/{eid}/{cur}?role={role}'>TELECHARGER CLASSE</a></h3>"
+  h+=f"<p><b>{x['nom']} {x['prenom']}</b> <a class=btn href=/telecharger/{x['id']}?role={role}>BULLETIN</a></p>"
  return render_template_string(S+h+f"<a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/bulletin/<int:elid>")
 def bulletin(elid):
@@ -370,6 +370,11 @@ def bulletin(elid):
  h=f"<div class=b><p style='text-align:center'>REPUBLIQUE DE GUINEE<br>Travail-Justice-Solidarite<br>{logo_html(e,70)}<br><b>{e['nom']}</b><br>IRE/DPE : {safe(e,'ire','')} | DSEE : {safe(e,'dsee','')}</p><h2 style='text-align:center'>BULLETIN DE NOTES</h2><p>Eleve : <b>{x['nom']} {x['prenom']}</b><br>Classe : {x['classe']} | Matricule : {safe(x,'matricule','')}</p><table><tr><th>Matiere</th><th>Coef</th><th>Cours /{sq}</th><th>Compo /{sq}</th><th>Moy /{sq}</th></tr>"
  for m,cf,mc,mp,mm in lignes:h+=f"<tr><td>{m}</td><td>{cf}</td><td>{mc}</td><td>{mp}</td><td>{mm}</td></tr>"
  h+=f"<tr><td><b>TOTAL</b></td><td><b>{tc}</b></td><td><b>{round(tco,2)}</b></td><td><b>{round(tcp,2)}</b></td><td><b>{round(tm,2)}</b></td></tr></table><p>Moyenne generale : <b>{moy}/{sq}</b><br>Rang : <b>{rg}/{tot}</b><br>Mention : <b>{mention(moy*2 if sq=='10' else moy)}</b></p><p>Signature Direction : __________</p><button class=barre onclick='window.print()'>IMPRIMER</button><a class=barre href=/bulletins/{x['ecole']}?role={role}>Retour</a></div>";return render_template_string(S+h)
+@app.route("/bulletins_classe/<int:eid>/<classe>")
+def bulletins_classe(eid,classe):
+ role=request.args.get("role","pdg");c=db();els=c.execute("SELECT * FROM eleves WHERE ecole=? AND classe=? ORDER BY nom",(eid,classe)).fetchall();h="<button class=barre onclick='window.print()'>TELECHARGER PDF CLASSE</button>"
+ for x in els:h+=bulletin(x["id"])+"<div style='page-break-after:always'></div>"
+ return h
 @app.route("/abonnements/<int:eid>",methods=["GET","POST"])
 def abonnements(eid):
  role=request.args.get("role","pdg");c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();cls=scope_classes(e,role)
