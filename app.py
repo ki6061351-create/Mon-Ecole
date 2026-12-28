@@ -375,7 +375,7 @@ def abonnements(eid):
  role=request.args.get("role","pdg");c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();cls=scope_classes(e,role)
  if request.method=="POST":
   el=c.execute("SELECT * FROM eleves WHERE id=?",(request.form.get("eleve"),)).fetchone();mont=num(request.form.get("montant"))
-    if el and mont>0:c.execute("INSERT INTO abonnements_mois(ecole,eleve,mois,montant,date) VALUES(?,?,?,?,?)",(eid,el["id"],request.form.get("mois") or "",mont,str(date.today())));c.execute("INSERT INTO abonnements(ecole,eleve,montant,date) VALUES(?,?,?,?)",(eid,el["id"],mont,str(date.today())));c.execute("UPDATE eleves SET paye=? WHERE id=?",(num(el["paye"])+mont,el["id"]));c.commit()
+  if el and mont>0:c.execute("INSERT INTO abonnements_mois(ecole,eleve,mois,montant,date) VALUES(?,?,?,?,?)",(eid,el["id"],request.form.get("mois") or "",mont,str(date.today())));c.execute("INSERT INTO abonnements(ecole,eleve,montant,date) VALUES(?,?,?,?)",(eid,el["id"],mont,str(date.today())));c.execute("UPDATE eleves SET paye=? WHERE id=?",(num(el["paye"])+mont,el["id"]));c.commit()
  els=[x for x in c.execute("SELECT * FROM eleves WHERE ecole=? ORDER BY classe,nom",(eid,)).fetchall() if dans_scope(x["classe"],cls)];pays=c.execute("SELECT * FROM abonnements_mois WHERE ecole=? ORDER BY id DESC LIMIT 30",(eid,)).fetchall();c.close()
  classes=sorted(set(
 x["classe"] for x in els if x["classe"]));classe=request.args.get("classe","")
