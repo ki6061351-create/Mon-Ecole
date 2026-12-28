@@ -231,11 +231,29 @@ def creer_mdp(uid):
  c.close();return render_template_string(S+f"<div class=b><h2>{u['identifiant']}</h2>{msg}<form method=POST><label>Mot de passe</label><input type=password name=mdp1 required><label>Confirmer</label><input type=password name=mdp2 required><button>TERMINER</button></form></div>")
 @app.route("/cloturer/<int:eid>",methods=["GET","POST"])
 def cloturer(eid):
-    c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
-    if not e:c.close();return redirect("/liste")
-    c.close()
-    if request.method=="POST":return redirect(f"/dash/{eid}?role=pdg")
-    return render_template_string(S+f"<div class=b><h2>Clôturer l'année</h2><p><b>{e['nom']}</b></p><p style='color:red'>Attention, cette action clôture l'année scolaire.</p><form method=POST><button style='background:#c0392b'>Oui, clôturer</button></form><br><a class=btn href=/dash/{eid}?role=pdg>Annuler</a></div>")
+    if "user" not in session:return redirect("/login")
+    if request.method=="POST":
+        annee=request.form.get("annee","").strip() or "Sans année"
+        c=db();contenu=""
+        tables=[r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")]
+        for t in tables:
+            if t in ("ecoles","users","archives","abonnements","abonnements_mois","sqlite_sequence"):continue
+            cols=[d[1] for d in c.execute(f"PRAGMA table_info({t})")]
+            if "ecole" not in cols:continue
+            rows=c.execute(f"SELECT * FROM {t} WHERE ecole=?",(eid,)).fetchall()
+            contenu+=f"\n=== {t.upper()} ({len(rows)}) ===\n"+" | ".join(cols)+"\n"
+            for r in rows:contenu+=" | ".join(str(x) for x in r)+"\n"
+            c.execute(f"DELETE FROM {t} WHERE ecole=?",(eid,))
+        c.execute("INSERT INTO archives(ecole,annee,titre,contenu)VALUES(?,?,?,?)",(eid,annee,"Clôture de l'année",contenu))
+        c.commit();c.close();return redirect(f"/archives/{eid}")
+    h=f"""<div style='font-family:Arial;max-width:500px;margin:40px auto;text-align:center;padding:20px'>
+    <h2 style='color:#c0392b'>⚠️ Clôturer l'année ?</h2>
+    <p>Élèves, profs, notes et paiements vont <b>partir dans Archives</b>.<br>Les listes seront vides pour la nouvelle année.</p>
+    <form method='post'>
+    <input name='annee' placeholder='Année ex: 2026-2027' required style='padding:12px;font-size:16px;text-align:center'><br><br>
+    <button style='background:#c0392b;color:white;padding:14px;border:0;border-radius:10px;width:100%'>Oui, clôturer et archiver</button></form>
+    <br><a href='/dashboard/{eid}'>Annuler</a></div>"""
+    return h
 @app.route("/dash/<int:eid>")
 def dash(eid):
  role=request.args.get("role","pdg");c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone()
