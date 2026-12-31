@@ -262,7 +262,7 @@ def dash(eid):
  h=f"<div class=b><h2>{logo_html(e,70)}<br>{e['nom']}</h2><p><b>{titre}</b> - {safe(e,'type_ecole','Mixte')}<br>Eleves : {nb} | Profs : {nbp}<br>Reste a payer : {att} FG</p>"
  if role=="comptable":h+=f"<a class=btn href=/abonnements/{eid}?role=comptable>💰 Paiements</a><a class=btn href=/recus/{eid}?role=comptable>🧾 Recus</a><a class=btn href=/retards/{eid}?role=comptable>⚠️ Retards</a><a class=btn href=/eleves/{eid}?role=comptable>👨‍🎓 Eleves</a><a class=btn style='background:#ef6c00' href=/eleves-masse/{eid}?role=comptable>➕ Inscrire beaucoup d'eleves</a>"
  elif role in ("directeur_primaire","directeur_college","censeur","proviseur"):
-  h+=f"<a class=btn href=/profs/{eid}?role={role}>Profs</a><a class=btn href=/resultats/{eid}?role={role}>Notes</a><a class=btn href=/classement/{eid}?role={role}>Classement</a><a class=btn href=/bulletins/{eid}?role={role}>Bulletins</a><a class=btn href=/archives/{eid}?role={role}>Archives</a>"
+  h+=f"<a class=btn href=/profs/{eid}?role={role}>Profs</a><a class=btn href=/notes/{eid}?role={role}>Notes</a><a class=btn href=/classement/{eid}?role={role}>Classement</a><a class=btn href=/bulletins/{eid}?role={role}>Bulletins</a><a class=btn href=/archives/{eid}?role={role}>Archives</a>"
  else:
   h+=f"<a class=btn href=/archives/{eid}?role={role}>🗄️ Archives</a>"
   if role=="pdg":
@@ -359,7 +359,7 @@ def classement(eid):
 def bulletins(eid):
  role=request.args.get("role","pdg");c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();cls=scope_classes(e,role);rows=[x for x in c.execute("SELECT * FROM eleves WHERE ecole=? ORDER BY classe,nom",(eid,)).fetchall() if dans_scope(x["classe"],cls)];c.close();h="<div class=b><h2>Bulletins</h2>";cur=""
  for x in rows:
-   if x["classe"]!=cur:cur=x["classe"];h+=f"<h3 class=classe>{cur} <a class=btn href='/bulletins_classe/{eid}/{cur}?role={role}'>TELECHARGER CLASSE</a></h3>"
+  if x["classe"]!=cur:cur=x["classe"];h+=f"<h3 class=classe>{cur} <a class=btn href='/bulletins_classe/{eid}/{cur}?role={role}'>TELECHARGER CLASSE</a></h3>"
   h+=f"<p><b>{x['nom']} {x['prenom']}</b> <a class=btn href=/telecharger/{x['id']}?role={role}>BULLETIN</a></p>"
  return render_template_string(S+h+f"<a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/bulletin/<int:elid>")
