@@ -359,7 +359,7 @@ def classement(eid):
 def bulletins(eid):
  role=request.args.get("role","pdg");c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();cls=scope_classes(e,role);rows=[x for x in c.execute("SELECT * FROM eleves WHERE ecole=? ORDER BY classe,nom",(eid,)).fetchall() if dans_scope(x["classe"],cls)];c.close();h="<div class=b><h2>Bulletins</h2>";cur=""
  for x in rows:
-   if x["classe"]!=cur:cur=x["classe"];h+=f"<h3 class=classe>{cur} <a class=btn href='/bulletins_classe/{eid}/{cur}?role={role}'>TELECHARGER CLASSE</a></h3>"
+  if x["classe"]!=cur:cur=x["classe"];h+=f"<h3 class=classe>{cur} <a class=btn href='/bulletins_classe/{eid}/{cur}?role={role}'>TELECHARGER CLASSE</a></h3>"
   h+=f"<p><b>{x['nom']} {x['prenom']}</b> <a class=btn href=/telecharger/{x['id']}?role={role}>BULLETIN</a></p>"
  return render_template_string(S+h+f"<a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/bulletin/<int:elid>")
