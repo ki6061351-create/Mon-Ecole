@@ -260,6 +260,7 @@ def dash(eid):
  if not e:c.close();return redirect("/liste")
  cls=scope_classes(e,role);els=[x for x in c.execute("SELECT * FROM eleves WHERE ecole=?",(eid,)).fetchall() if dans_scope(x["classe"],cls)];nb=len(els);att=sum(num(x["total"])-num(x["paye"]) for x in els);nbp=c.execute("SELECT COUNT(*) FROM profs WHERE ecole=?",(eid,)).fetchone()[0];c.close();titre=TITRES.get(role,role)
  h=f"<div class=b><h2>{logo_html(e,70)}<br>{e['nom']}</h2><p><b>{titre}</b> - {safe(e,'type_ecole','Mixte')}<br>Eleves : {nb} | Profs : {nbp}<br>Reste a payer : {att} FG</p>"
+ if role!="comptable": h=h.split("<br>Eleves")[0]+"</p>"
  if role=="comptable":h+=f"<a class=btn href=/abonnements/{eid}?role=comptable>💰 Paiements</a><a class=btn href=/recus/{eid}?role=comptable>🧾 Recus</a><a class=btn href=/retards/{eid}?role=comptable>⚠️ Retards</a><a class=btn href=/eleves/{eid}?role=comptable>👨‍🎓 Eleves</a><a class=btn style='background:#ef6c00' href=/eleves-masse/{eid}?role=comptable>➕ Inscrire beaucoup d'eleves</a>"
  elif role in ("directeur_primaire","directeur_college","censeur","proviseur"):
   h+=f"<a class=btn href=/profs/{eid}?role={role}>Profs</a><a class=btn href=/resultats/{eid}?role={role}>Notes</a><a class=btn href=/classement/{eid}?role={role}>Classement</a><a class=btn href=/bulletins/{eid}?role={role}>Bulletins</a><a class=btn href=/archives/{eid}?role={role}>Archives</a>"
