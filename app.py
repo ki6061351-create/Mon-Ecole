@@ -262,7 +262,7 @@ def dash(eid):
  h=f"<div class=b><h2>{logo_html(e,70)}<br>{e['nom']}</h2><p><b>{titre}</b> - {safe(e,'type_ecole','Mixte')}<br>Eleves : {nb} | Profs : {nbp}<br>Reste a payer : {att} FG</p>"
  if role=="comptable":h+=f"<a class=btn href=/abonnements/{eid}?role=comptable>💰 Paiements</a><a class=btn href=/recus/{eid}?role=comptable>🧾 Recus</a><a class=btn href=/retards/{eid}?role=comptable>⚠️ Retards</a><a class=btn href=/eleves/{eid}?role=comptable>👨‍🎓 Eleves</a><a class=btn style='background:#ef6c00' href=/eleves-masse/{eid}?role=comptable>➕ Inscrire beaucoup d'eleves</a>"
  elif role in ("directeur_primaire","directeur_college","censeur","proviseur"):
-  h+=f"<a class=btn href=/profs/{eid}?role={role}>Profs</a><a class=btn href=/notes/{eid}?role={role}>Notes</a><a class=btn href=/classement/{eid}?role={role}>Classement</a><a class=btn href=/bulletins/{eid}?role={role}>Bulletins</a><a class=btn href=/archives/{eid}?role={role}>Archives</a>"
+  h+=f"<a class=btn href=/profs/{eid}?role={role}>Profs</a><a class=btn href=/resultats/{eid}?role={role}>Notes</a><a class=btn href=/classement/{eid}?role={role}>Classement</a><a class=btn href=/bulletins/{eid}?role={role}>Bulletins</a><a class=btn href=/archives/{eid}?role={role}>Archives</a>"
  else:
   h+=f"<a class=btn href=/archives/{eid}?role={role}>🗄️ Archives</a>"
   if role=="pdg":
