@@ -48,7 +48,7 @@ MOIS_ANNEE=["Octobre","Novembre","Decembre","Janvier","Fevrier","Mars","Avril","
 SALLE="<option value=''>Pas de salle</option><option value=' A1'>A1</option><option value=' A2'>A2</option><option value=' A3'>A3</option><option value=' SE'>SE</option><option value=' SM'>SM</option><option value=' SS'>SS</option>"
 MATIERES="<option>Toutes matieres</option><option>Francais</option><option>Maths</option><option>Physique</option><option>Chimie</option><option>Biologie</option><option>Geologie</option><option>Philosophie</option><option>Anglais</option><option>Economie</option><option>Histoire</option><option>Geographie</option><option>ECM</option><option>EPS</option>"
 TITRES={"directeur_primaire":"Directeur du Primaire","directeur_college":"Directeur du College","principal":"Principal","censeur":"Censeur","proviseur":"Proviseur","directeur":"Directeur","comptable":"Comptable","prof":"Professeur","pdg":"PDG / Fondateur"}
-CHEFS=["directeur_primaire","directeur_college","principal","censeur","proviseur","directeur"]
+["pdg"]+CHEFS["directeur_primaire","directeur_college","principal","censeur","proviseur","directeur"]
 def chefs_pour_ecole(e):
  t=safe(e,"type_ecole","Mixte") or "Mixte"
  if t=="Primaire":return ["directeur_primaire"]
@@ -316,10 +316,10 @@ def sup_el(elid):
 @app.route("/profs/<int:eid>",methods=["GET","POST"])
 def profs(eid):
  role=request.args.get("role","pdg");c=db();e=c.execute("SELECT * FROM ecoles WHERE id=?",(eid,)).fetchone();cls=scope_classes(e,role)
- if request.method=="POST" and role in ["pdg"]+CHEFS:
+ if request.method=="POST" and role in CHEFS:
   cl=(request.form.get("classe") or "")+(request.form.get("salle") or "");c.execute("INSERT INTO profs(ecole,nom,prenom,matiere,tel,classe,cycle) VALUES(?,?,?,?,?,?,?)",(eid,request.form.get("nom") or "",request.form.get("prenom") or "",request.form.get("matiere") or "",request.form.get("tel") or "",cl,request.form.get("cycle") or ""));c.commit()
  rows=[x for x in c.execute("SELECT * FROM profs WHERE ecole=? ORDER BY classe,nom",(eid,)).fetchall() if dans_scope(x["classe"],cls) or not x["classe"]];c.close();opts="".join(f"<option>{x}</option>" for x in cls);h="<div class=b><h2>Profs</h2>"
- if role in ["pdg"]+CHEFS:h+=f"<form method=POST><label>Nom</label><input name=nom placeholder='Nom' required><label>Prenom</label><input name=prenom placeholder='Prenom'><label>Telephone</label><input name=tel placeholder='Telephone'><label>Cycle</label><select name=cycle id=cyc onchange=majMat()><option>Primaire</option><option>College</option><option>Lycee</option></select><label>Classe</label><select name=classe>{opts}</select><label>Salle / Serie</label><select name=salle>{SALLE}</select><label>Matiere</label><select name=matiere id=mat><option>Toutes les matieres</option>{''.join('<option>'+m+'</option>' for m in dict.fromkeys([m for v in MATIERES.values() for m in v]))}</select><button>AJOUTER PROF</button></form><hr>"
+ if role in CHEFS:h+=f"<form method=POST><label>Nom</label><input name=nom placeholder='Nom' required><label>Prenom</label><input name=prenom placeholder='Prenom'><label>Telephone</label><input name=tel placeholder='Telephone'><label>Cycle</label><select name=cycle id=cyc onchange=majMat()><option>Primaire</option><option>College</option><option>Lycee</option></select><label>Classe</label><select name=classe>{opts}</select><label>Salle / Serie</label><select name=salle>{SALLE}</select><label>Matiere</label><select name=matiere id=mat><option>Toutes les matieres</option>{''.join('<option>'+m+'</option>' for m in dict.fromkeys([m for v in MATIERES.values() for m in v]))}</select><button>AJOUTER PROF</button></form><hr>"
  for x in rows:h+=f"<p><b>{x['nom']} {safe(x,'prenom','')}</b><br>{safe(x,'cycle','')} - {x['classe']} - {x['matiere']}<br>{safe(x,'tel','')} <a style='color:red' href=/supprimer-prof/{x['id']}?role={role}>Supprimer</a></p><hr>"
  return render_template_string(S+h+f"<a href=/dash/{eid}?role={role}>Retour</a></div>")
 @app.route("/supprimer-prof/<int:pid>")
